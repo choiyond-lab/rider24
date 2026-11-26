@@ -1,0 +1,179 @@
+{
+ "g": {
+  "over": 23,
+  "faceDy": 0,
+  "bodyDy": -2,
+  "bodyS": 1,
+  "skinMatch": true
+ },
+ "parts": {
+  "face_m1": {
+   "dx": 0,
+   "dy": 0,
+   "s": 0.97
+  },
+  "hair_m1": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  },
+  "outfit_m1": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  },
+  "hair_m4": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  },
+  "face_m2": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  },
+  "hair_m2": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  },
+  "outfit_m3": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  },
+  "face_m4": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  },
+  "outfit_m2": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  },
+  "face_f4": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  },
+  "hair_f2_front": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  },
+  "outfit_f1": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  },
+  "hair_f2_back": {
+   "dx": 0,
+   "dy": 12,
+   "s": 1
+  },
+  "face_f2": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  },
+  "hair_f3_front": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  },
+  "outfit_f3": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  },
+  "hair_f3_back": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  },
+  "face_f3": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  },
+  "hair_f1_front": {
+   "dx": 0,
+   "dy": 6,
+   "s": 1
+  },
+  "hair_f1_back": {
+   "dx": 0,
+   "dy": 8,
+   "s": 1
+  },
+  "face_f1": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1.05
+  },
+  "face_m3": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  },
+  "outfit_m4": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  },
+  "outfit_f2": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  },
+  "outfit_f4": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  },
+  "hair_f4_front": {
+   "dx": 0,
+   "dy": 12,
+   "s": 1
+  },
+  "hair_f4_back": {
+   "dx": 0,
+   "dy": 15,
+   "s": 1
+  },
+  "hair_m3": {
+   "dx": 0,
+   "dy": 0,
+   "s": 1
+  }
+ },
+ "auto": {
+  "chin": {
+   "face_m1_n": 254,
+   "face_m1_a": 257,
+   "face_m1_s": 253,
+   "face_m2_n": 260,
+   "face_m2_a": 267,
+   "face_m2_s": 259,
+   "face_m3_n": 267,
+   "face_m3_a": 270,
+   "face_m3_s": 267,
+   "face_m4_n": 263,
+   "face_m4_a": 265,
+   "face_m4_s": 263,
+   "face_f1_n": 251,
+   "face_f1_a": 254,
+   "face_f1_s": 250,
+   "face_f2_n": 263,
+   "face_f2_a": 270,
+   "face_f2_s": 263,
+   "face_f3_n": 261,
+   "face_f3_a": 264,
+   "face_f3_s": 261,
+   "face_f4_n": 264,
+   "face_f4_a": 269,
+   "face_f4_s": 263
+  }
+ }
+}
