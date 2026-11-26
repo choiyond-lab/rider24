@@ -588,10 +588,11 @@ const World = (function () {
       const pe = edgePast(e, P.x, P.z);
       if (pe && Math.abs(e.ys[pe < 0 ? 0 : e.ys.length - 1] - Terrain.h(P.x, P.z)) < 1.3) continue;
       const t = clamp(tr, 0, 1), px = a[0] + dx * t, pz = a[1] + dz * t, d = Math.hypot(P.x - px, P.z - pz);
-      const walk = e.deck ? 0.3 : 2.2;
-      if (e.under ? d > e.hw + (P.upE === e ? 0.8 : 0) : d > e.hw + walk + 0.8) continue;   // 지하차도는 입구로 들어온 경우만 (옆 차로에서 끌려 들어가지 않게)
+      const walk = e.deck ? 0.3 : 2.2, own = P.upE === e;
+      // 여유 0.8m 는 이미 타고 있는 길에서만 (내려서지 않게). 새로 올라타는 길은 노면 폭 안에서만 (BUG-0007, 2026-11-27: 지상 차로 옆 램프로 끌려 올라갔다)
+      if (e.under ? d > e.hw + (own ? 0.8 : 0) : d > e.hw + walk + (own ? 0.8 : 0)) continue;   // 지하차도는 입구로 들어온 경우만 (옆 차로에서 끌려 들어가지 않게)
       const y = W.edgeY(e, e.cum[s] + t * Math.sqrt(L2)), dy = Math.abs(y - yPrev);
-      if (dy > 1.3) continue;
+      if (dy > (own ? 1.3 : 0.5)) continue;   // 옆에서 새로 올라탈 땐 턱이 거의 없을 때만 (램프 입구·이어진 다리는 높이가 이어져 있다)
       if (!best || d < best.d) best = { e, d, y, px, pz, walk };
     }
     const th = Terrain.h(P.x, P.z);
@@ -842,7 +843,7 @@ const World = (function () {
         for (let i = 0; i < P.length && P.length >= 3; i++) {
           const p = P[i], a = P[(i - 1 + P.length) % P.length], b = P[(i + 1) % P.length];
           const v1 = [a[0] - p[0], a[1] - p[1]], v2 = [b[0] - p[0], b[1] - p[1]], l1 = Math.hypot(v1[0], v1[1]), l2 = Math.hypot(v2[0], v2[1]);
-          if (l2 < 0.6 && P.length > 3) { P.splice(i, 1); i--; cut = true; continue; }   // 0.6m 안쪽으로 붙은 점은 하나로 (짧은 변이 바늘 끝을 가려 각도로 못 찾던 것)
+          if (l2 < 0.6 && P.length > 3 && !(p.cham && b.cham)) { P.splice(i, 1); i--; cut = true; continue; }   // 0.6m 안쪽으로 붙은 점은 하나로 (짧은 변이 바늘 끝을 가려 각도로 못 찾던 것) — 모따기로 생긴 면은 빼고 (BUG-0006)
           if (l1 < 1e-6) continue;
           const cos = (v1[0] * v2[0] + v1[1] * v2[1]) / (l1 * l2);
           if (cos < 0.7) continue;   // 45°보다 무디면 그대로
@@ -857,10 +858,13 @@ const World = (function () {
           if (nearRoad) {
             // 잘린 두 점이 차도를 벗어날 때까지 뒤로 (길고 가는 쐐기는 끝만 잘라선 여전히 차도에 걸린다)
             const off = q => !W.onRoad(q[0], q[1], 0);
-            let k = Math.min(1.5, l1 * 0.4, l2 * 0.4);
+            // 잘린 면이 0.8m 는 되게 (BUG-0006, 2026-11-27: 20° 바늘을 1.5m 에서 자르면 면이 0.49m 라 다음 바퀴의 '0.6m 안쪽 점 합치기'에 다시 뾰족해졌다)
+            const minK = 0.4 / Math.max(0.05, Math.sin(Math.acos(Math.min(1, cos)) / 2));
+            let k = Math.min(Math.max(1.5, minK), l1 * 0.4, l2 * 0.4);
             for (; k < Math.min(l1, l2) * 0.85; k += 0.5) if (off([p[0] + v1[0] / l1 * k, p[1] + v1[1] / l1 * k]) && off([p[0] + v2[0] / l2 * k, p[1] + v2[1] / l2 * k])) break;
             k = Math.min(k, Math.min(l1, l2) * 0.85);
-            P.splice(i, 1,[p[0] + v1[0] / l1 * k, p[1] + v1[1] / l1 * k], [p[0] + v2[0] / l2 * k, p[1] + v2[1] / l2 * k]);
+            const c1 = [p[0] + v1[0] / l1 * k, p[1] + v1[1] / l1 * k], c2 = [p[0] + v2[0] / l2 * k, p[1] + v2[1] / l2 * k]; c1.cham = c2.cham = true;
+            P.splice(i, 1, c1, c2);
             cut = true; W.despiked = (W.despiked || 0) + 1;
           }
         }
