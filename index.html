@@ -355,6 +355,15 @@
   .ocard .leg { margin-top: 4px; padding: 4px 7px; border-radius: 6px; background: rgba(255,255,255,.04); } .ocard .leg.cur { background: rgba(255,225,74,.12); }
   .ocard .leg b { color: #eef2f6; } .ocard .leg small { color: var(--dim); margin-left: 4px; }
   .ocard .r2 { margin-top: 6px; } .ocard .bts { display: flex; gap: 4px; }
+  /* 새 콜 카드: 금액 옆에 예상/제한 시간(한 줄), 아래 줄은 [거절][수락] 만 */
+  .ocard .of1 { justify-content: flex-start; flex-wrap: nowrap; white-space: nowrap; min-width: 0; }
+  .ocard .of1 .eta { font-size: 11px; font-weight: 700; flex-shrink: 0; }
+  .ocard > .tags { margin-top: 3px; white-space: nowrap; overflow: hidden; }
+  .ocard .ob { gap: 6px; } .ocard .ob button { flex: 1; padding: 7px 0; font-size: 13px; white-space: nowrap; } .ocard .ob button.ac { flex: 1.4; }
+  /* 지도·메뉴 오른쪽 위 닫기(X) — 늘 같은 자리 */
+  #bmX { position: absolute; top: 8px; right: calc(8px + env(safe-area-inset-right)); z-index: 5; width: 40px; height: 40px; border-radius: 50%; border: 2px solid #fff; background: #e8403a; color: #fff; font: inherit; font-size: 20px; font-weight: 900; line-height: 1; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+  #bmX:hover { background: #ff5a4a; }
+  #ordList .ohead { padding-right: 44px; flex-wrap: wrap; gap: 0 8px; } #ordList .ohead b, #ordList .ohead span { white-space: nowrap; }
   .ocard button { border: none; border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 11px; font-weight: 800; background: #2b3542; color: #dfe6ee; cursor: pointer; }
   .ocard button:hover { background: #374555; } .ocard button:disabled { opacity: .45; cursor: default; }
   .ocard button.ac { background: var(--acc); color: #04201f; } .navtag { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(42,193,188,.25); color: #7ff0ea; margin-left: 4px; }
@@ -604,18 +613,16 @@
   #tcBtns .tb { position: relative; }
   /* 🛵 거리에서는 버튼을 화면 곳곳에 (touch.js FREE, 2026-11-27 사용자 배치) — 버튼 사이 빈 곳은 시점 돌리기로 그대로 통과 */
   #tc.on #tcBtns.free { display: block; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
-  #tcBtns.free .tb { --R: calc(10px + env(safe-area-inset-right)); --D: calc(var(--R) + 76px + 208px * var(--phs)); position: absolute; width: 60px; height: 60px; pointer-events: auto; }
+  #tcBtns.free .tb { --R: calc(10px + env(safe-area-inset-right)); position: absolute; width: 60px; height: 60px; pointer-events: auto; }
   #tcBtns.free .tb[data-p="big"] { right: var(--R); bottom: 12px; height: 128px; }
   #tcBtns.free .tb[data-p="a"] { right: var(--R); bottom: 148px; }
   #tcBtns.free .tb[data-p="b"] { right: var(--R); bottom: 216px; }
-  #tcBtns.free .tb[data-p="c"] { right: calc(var(--R) + 68px); bottom: 216px; }
-  #tcBtns.free .tb[data-p="t"] { right: 146px; top: 8px; }
-  #tcBtns.free .tb[data-p="d"] { right: var(--D); bottom: 12px; }
-  #tcBtns.free .tb[data-p="ok"] { right: var(--D); bottom: 80px; }
-  #tcBtns.free .tb[data-p="no"] { right: var(--D); bottom: 148px; }
-  /* 📱 폰(내비)은 80% 크기로 오른쪽 브레이크 옆에 */
-  html.touch { --phk: .8; }
-  html.touch #phone, html.touch #phone.foot { left: calc(100% - 78px - env(safe-area-inset-right) - 130px * var(--phs) * var(--phk)); }
+  #tcBtns.free .tb[data-p="d"] { right: calc(var(--R) + 68px); bottom: 12px; }
+  #tcBtns.free .tb[data-p="c"] { right: calc(var(--R) + 68px); bottom: 80px; }
+  #tcBtns.free .tb[data-p="e"] { right: calc(var(--R) + 68px); bottom: 148px; }
+  /* 📱 폰(내비)은 72% 크기로 버튼 두 줄 바로 왼쪽에 고정 (고개를 돌려도 따라 움직이지 않는다) — 톡 하면 지도 */
+  html.touch { --phk: .72; }
+  html.touch #phone, html.touch #phone.foot { left: calc(100% - 146px - env(safe-area-inset-right) - 130px * var(--phs) * var(--phk)); }
   html.touch #phone.foot { transform: translateX(-50%) scale(calc(var(--phs) * var(--phk))); }
   /* 📱 왼쪽 위 정보(상태·날짜·돈·튜토리얼·안내)도 80% */
   @media (max-height: 500px) {
@@ -679,6 +686,7 @@
 </div>
 
 <div id="bigmap">
+  <button id="bmX" data-pg="close" title="닫기 (Tab)">✕</button>
   <div id="menuMain"><div id="menuWrap">
     <div id="menuBar">
       <div class="mb on" data-pg="map"><span>🗺️</span>지도</div>
@@ -757,7 +765,7 @@
     ["fx.js?v=152", '게임 불러오는 중…', 0.44],
     ["traffic.js?v=158", '게임 불러오는 중…', 0.46],
     ["nav.js?v=152", '게임 불러오는 중…', 0.48],
-    ["ui.js?v=168", '게임 불러오는 중…', 0.5],
+    ["ui.js?v=170", '게임 불러오는 중…', 0.5],
     ["rest.js?v=167", '게임 불러오는 중…', 0.51],
     ["sky.js?v=152", '게임 불러오는 중…', 0.515],
     ["home.js?v=153", '게임 불러오는 중…', 0.518],
@@ -773,7 +781,7 @@
     ["acc.js?v=15", '게임 불러오는 중…', 0.526],
     ["scene.js?v=3", '게임 불러오는 중…', 0.527],
     ["game.js?v=171", '게임 불러오는 중…', 0.52],
-    ["touch.js?v=2", '게임 불러오는 중…', 0.53],
+    ["touch.js?v=3", '게임 불러오는 중…', 0.53],
   ];
   const load = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src + ' 를 불러오지 못함')); document.body.appendChild(s); });
   (async () => {

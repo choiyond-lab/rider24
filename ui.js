@@ -52,6 +52,8 @@ const UI = (function () {
       const b = e.target.closest('[data-act]'); if (b) Game.act(b.dataset.act);
     });
     el.phone.addEventListener('click', e => {
+      // 📱 휴대폰: 폰 어디를 톡 해도 지도(주문 목록)가 열린다 — 폰 안 버튼은 손가락엔 너무 작다
+      if (window.TOUCH) { Fx.initAudio(); if (Game.G.mode === 'play') { Game.toggleMap(); U.menuPage('map'); } return; }
       const b = e.target.closest('[data-ph]'); if (!b) return;
       Fx.initAudio();
       if (b.dataset.ph === 'accept') Game.acceptId(+b.dataset.id);
@@ -884,11 +886,11 @@ const UI = (function () {
     for (const o of G.offers) {
       const e = Game.estimate(o), life = 1 - (G.clock - o.born) / o.ttl;
       h += `<div class="ocard offer ${focusId === o.id ? 'focus' : ''}" data-oid="${o.id}">
-        <div class="r1"><span class="fee">${fmtWon(o.base + o.surge + o.wb)}</span><span>${o.reg ? '<span class="tag rg">💛 단골</span>' : ''}${o.special ? '<span class="tag sp">⭐ 특별 의뢰</span>' : ''}${o.long ? '<span class="tag lg">🚀 장거리 할증</span>' : ''}${o.surge > 0 ? '<span class="tag g">시간 할증</span>' : ''}${o.wb ? '<span class="tag">날씨</span>' : ''}</span></div>
+        <div class="r1 of1"><span class="fee">${fmtWon(o.base + o.surge + o.wb)}</span><span class="eta" style="color:${e.eta > e.limit ? '#ff8a7a' : '#c6d0da'}">예상 ${e.eta}분 / 제한 ${e.limit}분</span></div>
+        ${(o.reg || o.special || o.long || o.surge > 0 || o.wb) ? `<div class="tags">${o.reg ? '<span class="tag rg">💛 단골</span>' : ''}${o.special ? '<span class="tag sp">⭐ 특별 의뢰</span>' : ''}${o.long ? '<span class="tag lg">🚀 장거리 할증</span>' : ''}${o.surge > 0 ? '<span class="tag g">시간 할증</span>' : ''}${o.wb ? '<span class="tag">날씨</span>' : ''}</div>` : ''}
         <div class="leg">① ${o.rest.rest.icon} <b>${o.rest.name}</b><small>픽업 ${e.pickKm.toFixed(1)}km · 조리 ${Math.max(0, Math.ceil(o.readyAt - D.time))}분</small></div>
         <div class="leg">② 📦 <b>${o.dest.name}${FL(o)}</b><small>배달 ${e.delKm.toFixed(1)}km · ${destTags(o)}</small></div>
-        <div class="r2"><span style="color:${e.eta > e.limit ? '#ff8a7a' : '#c6d0da'}">예상 ${e.eta}분 / 제한 ${e.limit}분</span>
-          <span class="bts"><button data-oact="reject" data-id="${o.id}">거절</button><button class="ac" data-oact="accept" data-id="${o.id}" ${full ? 'disabled' : ''}>${full ? '가득' : '수락'}</button><button data-oact="see" data-id="${o.id}">🔍</button></span></div>
+        <div class="r2 ob"><button data-oact="reject" data-id="${o.id}">거절</button><button class="ac" data-oact="accept" data-id="${o.id}" ${full ? 'disabled' : ''}>${full ? '가방 가득' : '수락'}</button></div>
         <div class="bar"><i style="width:${Math.round(clamp(life, 0, 1) * 100)}%"></i></div></div>`;
     }
     if (force || el.ordList._t !== h) { el.ordList.innerHTML = h; el.ordList._t = h; }
@@ -1468,7 +1470,7 @@ const UI = (function () {
     el.phone.classList.toggle('foot', !P.onBike);
     el.keys.classList.toggle('onfoot', !P.onBike);
     // 핸들 거치대에 고정: 고개를 돌린 만큼 폰을 밀어낸다
-    const po = P.onBike && G.phoneOff;
+    const po = P.onBike && !window.TOUCH && G.phoneOff;   // 📱 휴대폰에서는 폰 자리 고정
     if (po && po.hide) el.phone.style.visibility = 'hidden';
     else { el.phone.style.visibility = ''; el.phone.style.translate = po ? `${po.x.toFixed(1)}px ${po.y.toFixed(1)}px` : '0 0'; }
     tA += dt; tB += dt;

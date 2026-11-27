@@ -115,9 +115,9 @@
   function buttons() {
     const g = G(), P = Game.P, m = g.mode;
     if (m === 'play') {
-      const call = Game.notifOffer() ? [['수락', '✅', 'k:KeyY', 'ok'], ['거절', '❌', 'k:KeyN', 'no']] : [];   // 📞 콜 알림이 떠 있으면 (폰 화면 버튼은 손가락엔 작다)
-      if (P.onBike) return call.concat([['브레이크', '🛑', 'h:Space', 'big'], ['니트로', '🚀', 'k:ShiftLeft'], ['경적', '📯', 'k:KeyQ'], ['내리기', '🚶', 'k:KeyE'], ['이용', '✋', 'k:KeyF'], ['목적지', '🧭', 'k:KeyZ']]);
-      return call.concat([['주먹', '👊', 'm:0', 'big'], ['점프', '⤴️', 'k:Space'], ['가드', '🛡️', 'mh:2'], ['달리기', '🏃', 'h:ShiftLeft'], ['타기', '🛵', 'k:KeyE'], ['이용', '✋', 'k:KeyF']]);
+      // 2026-11-27 사용자 배치: 콜 수락·거절·목적지 버튼은 뺐다 — 폰을 톡 하면 지도(주문 목록)가 열려 거기서 수락·거절·안내 대상 고르기
+      if (P.onBike) return [['브레이크', '🛑', 'h:Space', 'big'], ['니트로', '🚀', 'k:ShiftLeft'], ['경적', '📯', 'k:KeyQ'], ['내리기', '🚶', 'k:KeyE'], ['이용', '✋', 'k:KeyF']];
+      return [['주먹', '👊', 'm:0', 'big'], ['점프', '⤴️', 'k:Space'], ['가드', '🛡️', 'mh:2'], ['달리기', '🏃', 'h:ShiftLeft'], ['타기', '🛵', 'k:KeyE'], ['이용', '✋', 'k:KeyF']];
     }
     if (m === 'duel') return [['약공', '👊', 'm:0', 'big'], ['강공', '🦵', 'm:2'], ['가드', '🛡️', 'h:Space'], ['도발', '😤', 'k:KeyQ']];
     if (m === 'home') return Home.uiOpen() ? [] : [['사용', '✋', 'k:KeyE', 'big'], ['달리기', '🏃', 'h:ShiftLeft'], ['나가기', '🚪', 'k:Escape']];
@@ -126,14 +126,15 @@
     return [];
   }
   // 🛵 거리(play)에서는 자리를 따로 정한다 (2026-11-27 사용자가 직접 옮겨 본 배치)
-  //   오른쪽 줄: 큰 버튼(맨 아래) · a(그 위) · b(그 위) / c = b 왼쪽 / t = 맨 위 메뉴 왼쪽 / d = 폰 왼쪽 아래 / 콜 수락·거절 = d 위
-  const FREE = { '니트로': 'a', '점프': 'a', '내리기': 'b', '타기': 'b', '이용': 'c', '경적': 't', '가드': 't', '목적지': 'd', '달리기': 'd' };
-  const freeP = b => (b[3] === 'big' || b[3] === 'ok' || b[3] === 'no' ? b[3] : FREE[b[0]] || 'c');
+  //   오른쪽 줄(아래→위): 큰 버튼(브레이크) · a(내리기) · b(이용)
+  //   그 왼쪽 줄(아래→위): d(경적) · c(니트로) · e(걸을 때 달리기) — 폰은 그 왼쪽
+  const FREE = { '내리기': 'a', '타기': 'a', '이용': 'b', '니트로': 'c', '점프': 'c', '경적': 'd', '가드': 'd', '달리기': 'e' };
+  const freeP = b => (b[3] === 'big' ? 'big' : FREE[b[0]] || 'e');
   let sig = '';
   function render() {
     const free = G().mode === 'play';
     const B = buttons(), s = free + ':' + B.map(b => b.join('|')).join(',');
-    if (s === sig) { placeTop(); return; } sig = s;
+    if (s === sig) return; sig = s;
     // 오른쪽 위 작은 글자 = PC 키 (튜토리얼·안내문의 [F]·[E] 와 짝 맞추기)
     const keyName = a => { const c = a.split(':')[1]; return /^Key/.test(c) ? c.slice(3) : c === 'Space' ? '␣' : /^Shift/.test(c) ? '⇧' : ''; };
     // 자리 고정 (3×3): 큰 버튼은 늘 오른쪽 아래, 콜 수락·거절은 맨 윗줄 — 콜이 떠도 다른 버튼이 움직이지 않는다
@@ -143,13 +144,6 @@
     const area = b => b[3] === 'big' ? 'grid-area: 2 / 3 / 4 / 4' : b[3] === 'ok' ? 'grid-area: 1 / 3' : b[3] === 'no' ? 'grid-area: 1 / 2' : b[3] === 'huge' ? '' : `grid-area: ${SLOT[si++] || 'auto'}`;
     btnBox.innerHTML = B.map((b, i) => `<button class="tb ${b[3] || ''}" ${free ? `data-p="${freeP(b)}"` : `style="${area(b)}"`} data-i="${i}" data-a="${b[2]}"><span>${b[1]}</span><small>${b[0]}</small>${keyName(b[2]) && b[3] !== 'huge' ? `<em>${keyName(b[2])}</em>` : ''}</button>`).join('');
     btnBox.className = 'n' + B.length + (free ? ' free' : '');
-    placeTop();
-  }
-  // 맨 위 버튼(경적·가드)은 ☰ 메뉴 바로 왼쪽에
-  function placeTop() {
-    const t = btnBox.querySelector('[data-p="t"]'); if (!t) return;
-    const r = $('tcTop').getBoundingClientRect();
-    t.style.right = Math.max(146, r.width ? Math.round(window.innerWidth - r.left + 8) : 0) + 'px';
   }
   function act(a, down) {
     const [k, v] = a.split(':');
