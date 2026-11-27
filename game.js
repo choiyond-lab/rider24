@@ -236,9 +236,9 @@ const Game = (function () {
     }
     box(0.22, 0.06, 0.04, 0xff3030, 0, -0.5, 1.66, dash, true);                     // 미등
     box(0.07, 0.07, 0.62, 0xa8adb4, 0.22, -0.82, 1.2, dash);                        // 머플러
-    box(0.5, 0.03, 0.5, 0x222222, 0, -0.355, 1.52, dash);                           // 짐받이
-    box(0.56, 0.48, 0.46, 0xf4f4f4, 0, -0.1, 1.52, dash);                           // 배달통
-    box(0.57, 0.08, 0.47, 0xffa030, 0, -0.02, 1.52, dash);                          // 배달통 띠
+    box(0.5, 0.03, 0.5, 0x222222, 0, -0.355, 1.74, dash);                           // 짐받이 (시트 뒤로 띄움)
+    box(0.56, 0.48, 0.46, 0xf4f4f4, 0, -0.1, 1.74, dash);                           // 배달통
+    box(0.57, 0.08, 0.47, 0xffa030, 0, -0.02, 1.74, dash);                          // 배달통 띠
     for (const s of [-1, 1]) for (const m of dashHands[s]) m.userData.b = m.position.clone();
     fitArms();
   }
@@ -311,13 +311,13 @@ const Game = (function () {
     R(-.16, .95, .56, .16, 1.06, .7, TEAL, { r: .8 });                                  // 앞 카울
     R(-.08, .94, .66, .08, 1.02, .72, [1.3, 1.3, 1.1], { seg: 2, r: .8 });              // 전조등
     R(-.21, .42, -1.02, .21, .86, -.22, TEAL, { seg: 4, r: .85, b: .6 });                // 뒤 카울
-    R(-.17, .84, -.86, .17, .96, -.08, [.08, .08, .09], { seg: 4, r: .85, b: .7 });      // 시트
+    R(-.17, .84, -.74, .17, .96, -.06, [.08, .08, .09], { seg: 4, r: .85, b: .7 });      // 시트
     R(-.1, .58, -1.1, .1, .66, -.8, TEAL2, { r: .9 });                                  // 뒤 펜더
     R(-.1, .7, -1.05, .1, .76, -1.01, [1.3, .15, .12], { seg: 2 });                    // 미등
     R(.17, .22, -1.02, .28, .34, -.42, MET, { seg: 3, r: 1 });                          // 머플러
-    R(-.27, .82, -1.0, .27, .86, -.45, [.15, .15, .16], { seg: 1, r: .2, b: .3 });      // 짐받이
-    R(-.3, .86, -1.0, .3, 1.4, -.45, [.96, .96, .96], { seg: 2, r: .25, b: .25 });      // 배달통
-    R(-.305, 1.3, -1.005, .305, 1.37, -.445, C(0xffa030), { seg: 2, r: .25, b: .2 });  // 배달통 띠
+    R(-.25, .82, -1.3, .25, .86, -.78, [.15, .15, .16], { seg: 1, r: .2, b: .3 });      // 짐받이 (시트 뒤)
+    R(-.28, .86, -1.36, .28, 1.38, -.84, [.96, .96, .96], { seg: 2, r: .25, b: .25 });     // 배달통 (시트와 띄워 뒤쪽에)
+    R(-.285, 1.29, -1.365, .285, 1.36, -.835, C(0xffa030), { seg: 2, r: .25, b: .2 });  // 배달통 띠
     bikeMesh.add(new THREE.Mesh(g.build(), new THREE.MeshLambertMaterial({ vertexColors: true })));
     neon = new THREE.PointLight(0xb040ff, 0, 7, 1.5); neon.position.set(0, 0.25, 0); bikeMesh.add(neon);
     bikeMesh.scale.setScalar(CFG.VSCALE); bikeMesh.visible = false; scene.add(bikeMesh);
@@ -2615,7 +2615,7 @@ const Game = (function () {
 
   return {
     G, P, Wd, get S() { return S; }, get D() { return D; }, get camera() { return camera; },
-    act, damageBike, hurt, applyGfx, save: () => save(), applyLook: () => applyLook(), usesElevator, nearRest, leaveRest, restPickup, FOODS, BAG_MAX, bagCap, bagCount, comboMul, doorChoose, doorNext, REG_N, bagItems, eatFood, buyFood, quest, gearDef, gearLook, buyGear, equipGear, unequipGear, GEAR_BY, camYaw: () => G.camYaw, addWp, removeWp, clearWps, accept, reject, acceptId, rejectId, notifOffer, setPage, estimate, stats, bike, up, rating, navTarget, selectNav, nearPlace, fineAmount, km, tick, newSave, accAmounts, premium, toggleMap, slotInfo, saveBlock, SLOTS, shot, toolRoom,
+    act, WEAR_MUL, damageBike, hurt, applyGfx, save: () => save(), applyLook: () => applyLook(), usesElevator, nearRest, leaveRest, restPickup, FOODS, BAG_MAX, bagCap, bagCount, comboMul, doorChoose, doorNext, REG_N, bagItems, eatFood, buyFood, quest, gearDef, gearLook, buyGear, equipGear, unequipGear, GEAR_BY, camYaw: () => G.camYaw, addWp, removeWp, clearWps, accept, reject, acceptId, rejectId, notifOffer, setPage, estimate, stats, bike, up, rating, navTarget, selectNav, nearPlace, fineAmount, km, tick, newSave, accAmounts, premium, toggleMap, slotInfo, saveBlock, SLOTS, shot, toolRoom,
     warn: t => UI.warn(t), toast: (t, c) => UI.toast(t, c),
     onAngry: () => { if (D && D.st) D.st.fingers = (D.st.fingers || 0) + 1; },
     onBeef: () => { UI.toast('😡 경쟁 라이더가 시비를 건다! 따돌리거나 버텨라', 'bad'); Fx.sfx('alert'); },

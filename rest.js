@@ -401,17 +401,19 @@ const Rest = (() => {
       tools('hospital');
       out.push({ cat: '진료', icon: '🩺', name: '진료·치료 받기', price: 30000, desc: ['체력을 100으로 회복 · 체온 정상', '⏱ 20분 걸린다', hpLine()], why: () => D.hp >= 99 ? '지금은 치료가 필요 없다' : money(30000), buy: () => Game.act('treat'), btn: '진료' });
     } else if (kind === 'garage') {
+      const st = Game.stats();
       for (const p of PARTS) {
-        const c = S.parts[p.id], br = S.broken[p.id];
-        out.push({ cat: '소모품 정비', icon: p.icon, name: p.name, price: p.price, badge: br ? '고장' : Math.round(c * 100) + '%', bad: !!br, desc: [br ? p.broken : p.tip, `지금 상태 ${br ? '고장' : Math.round(c * 100) + '%'}`], why: () => !br && c > 0.97 ? '아직 새것이다' : money(p.price), buy: () => Game.act('repair', p.id), btn: '교체' });
+        const c = S.parts[p.id], br = S.broken[p.id], g = partState(p, c, br, st);
+        out.push({ cat: '소모품 정비', icon: p.icon, name: p.name, price: p.price, badge: br ? '고장' : Math.round(c * 100) + '%', bad: !!br || c < 0.25, gauge: { v: br ? 0 : c, txt: g.word, col: g.col },
+          desc: [br ? '⚠ ' + p.broken : p.tip, g.left, g.eff, br || c < 0.97 ? '교체하면 → <b style="color:#7ee0a0">100%</b>' : ''], why: () => !br && c > 0.97 ? '아직 새것이다' : money(p.price), buy: () => Game.act('repair', p.id), btn: '교체' });
       }
       for (const u of UPGRADES) {
         const lv = Game.up(u.id), mx = lv >= u.max;
-        out.push({ cat: '성능 개조', icon: u.icon, name: u.name, price: mx ? 0 : u.price[lv], badge: u.max > 1 ? `${lv}/${u.max}` : mx ? '장착' : '', bad: u.illegal, desc: [u.desc, u.illegal ? '⚠ 불법 개조 — 단속에 걸리면 벌금' : '', mx ? '이미 끝까지 장착했다' : ''], why: () => mx ? '이미 장착했다' : money(u.price[lv]), buy: () => Game.act('upgrade', u.id), btn: '장착', priceTxt: mx ? '완료' : null });
+        out.push({ cat: '성능 개조', icon: u.icon, name: u.name, price: mx ? 0 : u.price[lv], badge: u.max > 1 ? `${lv}/${u.max}` : mx ? '장착' : '', bad: u.illegal, desc: [u.desc, upCompare(u, lv, mx, st), u.illegal ? '⚠ 불법 개조 — 단속에 걸리면 벌금' : '', mx ? '이미 끝까지 장착했다' : ''], why: () => mx ? '이미 장착했다' : money(u.price[lv]), buy: () => Game.act('upgrade', u.id), btn: '장착', priceTxt: mx ? '완료' : null });
       }
       for (const b of BIKES) {
         const own = S.owned.includes(b.id), on = S.bike === b.id;
-        out.push({ cat: '기종 변경', icon: b.icon, name: b.name, price: own ? 0 : b.price, badge: on ? '탑승 중' : own ? '보유' : '', desc: [b.desc, `최고 ${b.maxKmh}km/h · 연비 ${b.kmpl}km/L · 탱크 ${b.tank}L · 배달통 ${b.bag}건`], why: () => on ? '지금 타고 있다' : own ? '' : money(b.price), buy: () => Game.act('buyBike', b.id), btn: own ? '갈아타기' : '구입', priceTxt: own ? '보유' : null });
+        out.push({ cat: '기종 변경', icon: b.icon, name: b.name, price: own ? 0 : b.price, badge: on ? '탑승 중' : own ? '보유' : '', desc: [b.desc, on ? '<span style="color:#9aa6b2">지금 타고 있는 기종</span>' : bikeCompare(b)], why: () => on ? '지금 타고 있다' : own ? '' : money(b.price), buy: () => Game.act('buyBike', b.id), btn: own ? '갈아타기' : '구입', priceTxt: own ? '보유' : null });
       }
     } else if (kind === 'gym') {
       for (const k of Duel.SKILLS) { const has = Duel.has(k.id);
@@ -439,6 +441,43 @@ const Rest = (() => {
     }
     return out;
   }
+  /* ---------- 🔧 오토바이 센터: 지금 상태 보여 주기 ---------- */
+  const pctCol = v => v >= 0.5 ? '#7ee0a0' : v >= 0.25 ? '#ffd24a' : '#ff7a6a';
+  // 부품 하나의 상태 말·색·남은 거리·지금 영향 (game.js wearPart: 1km 마다 1/수명 × 기종 마모 × 0.4 씩 닳는다)
+  function partState(p, c, br, st) {
+    const word = br ? '고장' : c < 0.25 ? '교체 필요' : c < 0.5 ? '주의' : c < 0.97 ? '양호' : '새것';
+    const col = br ? '#ff5a4a' : pctCol(c);
+    const kmLeft = Math.round(c * p.life / (st.wear * Game.WEAR_MUL));
+    const left = br ? '<b style="color:#ff7a6a">지금 고장 — 바로 교체해야 한다</b>' : p.id === 'frame' ? '사고·넘어짐으로만 상한다' : `앞으로 약 <b>${kmLeft.toLocaleString()}km</b> 더 탈 수 있다`;
+    let eff = '';
+    if (p.id === 'frame') eff = `핸들링 지금 <b>${Math.round(br ? 72 : (0.86 + 0.14 * c) * 100)}%</b>`;
+    else if (!br && c < 0.5) eff = '닳을수록 고장 확률이 올라간다';
+    if (p.id === 'filter' && (br || c < 0.2)) eff = '⚠ 엔진오일이 2.5배 빨리 닳고 있다';
+    return { word, col, left, eff };
+  }
+  const cmp = (lab, a, b, unit, dig) => { const f = v => (+v).toFixed(dig || 0); const up = b > a + 1e-9, dn = b < a - 1e-9; return `${lab} ${f(a)}${unit} → <b style="color:${up ? '#7ee0a0' : dn ? '#ff8a7a' : '#c6d0da'}">${f(b)}${unit}</b>`; };
+  function upCompare(u, lv, mx, st) {
+    if (mx) return '';
+    const kmh = st.maxV * 3.6;
+    if (u.id === 'engine') { const e = lv, k = (1 + 0.08 * (e + 1)) / (1 + 0.08 * e); return `지금 → 장착 후: ${cmp('최고', kmh, kmh * k, 'km/h')} · ${cmp('연비', st.kmpl, st.kmpl * (1 - 0.05 * (e + 1)) / (1 - 0.05 * e), 'km/L', 1)}`; }
+    if (u.id === 'brake') return `지금 → 장착 후: ${cmp('제동력', 100, 125, '%')}`;
+    if (u.id === 'bag') return `지금 → 장착 후: ${cmp('배달통', st.bag, Math.min(5, st.bag + 1), '칸')}`;
+    return '';
+  }
+  function bikeCompare(b) {
+    const S = Game.S, cur = BIKES.find(q => q.id === S.bike) || b;
+    return `지금(${cur.name}) → 이 기종<br>${cmp('최고', cur.maxKmh, b.maxKmh, 'km/h')} · ${cmp('연비', cur.kmpl, b.kmpl, 'km/L')}<br>${cmp('탱크', cur.tank, b.tank, 'L', 1)} · ${cmp('배달통', cur.bag, b.bag, '건')}`;
+  }
+  // 왼쪽 아래 "내 오토바이 지금 상태" 요약 (모든 탭에서)
+  function garageSummary() {
+    const S = Game.S, st = Game.stats(), b = BIKES.find(q => q.id === S.bike) || BIKES[0];
+    const chips = PARTS.map(p => { const c = S.parts[p.id], br = S.broken[p.id], v = br ? 0 : c;
+      return `<span class="gp ${br ? 'br' : ''}" title="${p.name}"><em>${p.icon}</em><i><u style="width:${Math.round(v * 100)}%;background:${br ? '#ff5a4a' : pctCol(c)}"></u></i><small>${br ? '고장' : Math.round(c * 100) + '%'}</small></span>`; }).join('');
+    const avg = PARTS.reduce((a, p) => a + (S.broken[p.id] ? 0 : S.parts[p.id]), 0) / PARTS.length, nb = PARTS.filter(p => S.broken[p.id]).length;
+    return `<div class="sh-note"><div class="gh"><b>${b.icon} 내 오토바이 지금 상태</b><span style="color:${nb ? '#ff7a6a' : pctCol(avg)}">${nb ? '고장 ' + nb + '곳' : '평균 ' + Math.round(avg * 100) + '%'}</span></div>
+      <div class="gs">${b.name} · 최고 ${Math.round(st.maxV * 3.6)}km/h · 연비 ${st.kmpl.toFixed(0)}km/L · 핸들링 ${Math.round(st.handling / b.handling * 100)}% · 연료 ${S.fuel.toFixed(1)}/${st.tank.toFixed(1)}L</div>
+      <div class="gps">${chips}</div></div>`;
+  }
   function openPanel(kind) {
     shop = { kind, cat: null, sel: 0, qty: 1, qmax: 1, say: '' };
     const K = KIND[kind];
@@ -458,6 +497,7 @@ const Rest = (() => {
     el.shMoney.textContent = '💰 ' + fmtWon(S.money);
     const pTxt = it => it.priceTxt || (it.price > 0 ? fmtWon(it.price) : '무료');
     el.shGrid.innerHTML = items.map((it, i) => `<button class="sh-it ${i === shop.sel ? 'on' : ''} ${it.why() ? 'no' : ''}" data-i="${i}"><span class="ic">${it.img || it.icon}</span><span class="nm">${it.name}</span><span class="pr">${pTxt(it)}</span>${it.badge ? `<span class="bd ${it.bad ? 'bad' : ''}">${it.badge}</span>` : ''}</button>`).join('');
+    if (shop.kind === 'garage') el.shGrid.insertAdjacentHTML('beforeend', garageSummary());
     const it = items[shop.sel];
     if (!it) { el.shDet.innerHTML = ''; return; }
     const why = it.why();
@@ -466,6 +506,7 @@ const Rest = (() => {
     shop.qmax = qmax; shop.qty = Math.min(shop.qty, qmax);
     const tot = it.price * (it.qty ? shop.qty : 1);
     el.shDet.innerHTML = `<div class="dic">${it.img || it.icon}</div><div class="dnm">${it.name}</div>
+      ${it.gauge ? `<div class="dgauge"><div class="gl"><span>지금 상태</span><b style="color:${it.gauge.col}">${it.gauge.txt} · ${Math.round(it.gauge.v * 100)}%</b></div><i><u style="width:${Math.round(it.gauge.v * 100)}%;background:${it.gauge.col}"></u></i></div>` : ''}
       <div class="dds">${it.desc.filter(Boolean).map(d => `<div>${d}</div>`).join('')}</div>
       ${it.qty ? `<div class="dq"><button data-q="-1" ${shop.qty <= 1 ? 'disabled' : ''}>−</button><b>${shop.qty}</b><button data-q="1" ${shop.qty >= qmax ? 'disabled' : ''}>+</button><span>개</span></div>` : ''}
       <div class="dtot">${it.priceTxt ? it.priceTxt : tot > 0 ? '합계 <b>' + fmtWon(tot) + '</b>' : '<b>무료</b>'}</div>

@@ -80,6 +80,12 @@
   #rst .sh-det .dic { font-size: 70px; line-height: 1; margin-top: 6px; }
   #rst .sh-det .dnm { font-size: 20px; font-weight: 900; }
   #rst .sh-det .dds { color: #c6d0da; font-size: 13px; line-height: 1.7; }
+  #rst .sh-det .dgauge { width: 100%; max-width: 260px; } #rst .sh-det .dgauge .gl { display: flex; justify-content: space-between; font-size: 12px; color: #9aa6b2; margin-bottom: 4px; }
+  #rst .sh-det .dgauge i, #rst .sh-note .gp i { display: block; height: 10px; border-radius: 5px; background: #26303c; overflow: hidden; } #rst .sh-det .dgauge u, #rst .sh-note .gp u { display: block; height: 100%; border-radius: 5px; }
+  #rst .sh-note { grid-column: 1 / -1; margin-top: 4px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid #2e3a48; font-size: 12px; color: #c6d0da; }
+  #rst .sh-note .gh { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 3px; } #rst .sh-note .gs { color: #9aa6b2; margin-bottom: 8px; }
+  #rst .sh-note .gps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 12px; }
+  #rst .sh-note .gp { display: grid; grid-template-columns: 18px 1fr 34px; align-items: center; gap: 5px; } #rst .sh-note .gp em { font-style: normal; } #rst .sh-note .gp i { height: 7px; } #rst .sh-note .gp small { text-align: right; font-weight: 700; } #rst .sh-note .gp.br small { color: #ff7a6a; }
   #rst .sh-det .dq { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
   #rst .sh-det .dq button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #4a5868; background: #232c38; color: #eef2f6; font-size: 20px; font-weight: 900; cursor: pointer; }
   #rst .sh-det .dq button:disabled { opacity: .35; cursor: default; } #rst .sh-det .dq b { font-size: 22px; min-width: 26px; } #rst .sh-det .dq span { color: var(--dim); }
@@ -729,10 +735,10 @@
     ["world.js?v=158", '은하시 지도 만드는 중… (도로·필지·건물)', 0.2],
     ["human.js?v=155", '게임 불러오는 중…', 0.42],
     ["fx.js?v=152", '게임 불러오는 중…', 0.44],
-    ["traffic.js?v=155", '게임 불러오는 중…', 0.46],
+    ["traffic.js?v=156", '게임 불러오는 중…', 0.46],
     ["nav.js?v=152", '게임 불러오는 중…', 0.48],
     ["ui.js?v=167", '게임 불러오는 중…', 0.5],
-    ["rest.js?v=166", '게임 불러오는 중…', 0.51],
+    ["rest.js?v=167", '게임 불러오는 중…', 0.51],
     ["sky.js?v=152", '게임 불러오는 중…', 0.515],
     ["home.js?v=153", '게임 불러오는 중…', 0.518],
     ["secret.js?v=155", '게임 불러오는 중…', 0.519],
@@ -746,7 +752,7 @@
     ["acccompose.js?v=4", '게임 불러오는 중…', 0.5255],
     ["acc.js?v=15", '게임 불러오는 중…', 0.526],
     ["scene.js?v=3", '게임 불러오는 중…', 0.527],
-    ["game.js?v=169", '게임 불러오는 중…', 0.52],
+    ["game.js?v=170", '게임 불러오는 중…', 0.52],
     ["touch.js?v=1", '게임 불러오는 중…', 0.53],
   ];
   const load = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src + ' 를 불러오지 못함')); document.body.appendChild(s); });
