@@ -71,14 +71,23 @@ const Traffic = (function () {
     const wheels = (zf, zr, r, wd) => { for (const sx of [-1, 1]) for (const z of [zf, zr]) g.wheel(sx * (w - wd / 2 + .02), r, z, r, wd, WSEG, TYc, RIM, sx, true); };
     // 아래쪽(바퀴 높이)은 안으로 들어가고 위쪽은 꽉 찬 차체 — 바퀴가 옆으로 보인다
     const tuck = (yTop, d) => y => (y < yTop ? w - d : w);
+    // 사이드미러: 차체에서 나온 팔 + 차 색 하우징 + 뒤를 보는 거울면 (z: 앞유리 아래 끝 바로 뒤, y: 창 아래선)
+    const mirrors = (z, y, sz) => {
+      const k = (sz || 1) * 1.25, hw2 = .085 * k, hh = .065 * k, d = .05 * k;
+      for (const s of [-1, 1]) {
+        const x0 = s * (w - .06), xm = s * (w + .07 * k), xc = s * (w + .07 * k + hw2);
+        g.box(Math.min(x0, xm), y - .015, z - .03, Math.max(x0, xm), y + .015, z + .03, DK);                                    // 팔
+        g.rbox(xc - hw2, y - hh + .02, z - d, xc + hw2, y + hh + .02, z + d, Wt, { seg: 1, r: .6, b: .3, bottom: true });     // 하우징 (차 색)
+        g.box(xc - hw2 + .015, y - hh + .035, z - d - .006, xc + hw2 - .015, y + hh + .005, z - d, [.32, .4, .5]);         // 거울면 (뒤쪽)
+      }
+    };
     if (t.id === 'sedan' || t.id === 'taxi' || t.id === 'patrol') {
       const h = t.h;
       g.extX([[-l + .06, .27], [l - .08, .27], [l, .42], [l - .02, .66], [l - .28, .82], [l * .3 + .12, .93], [-l * .58, .95], [-l + .14, .9], [-l, .74], [-l + .01, .42]], tuck(.55, .16), Wt,
         { bev: .07, soft: 50, cols: [DK, BMP, Wt, Wt, Wt, Wt, Wt, Wt, BMP, BMP] });
       g.extX([[l * .32, .92], [-l * .02, h], [-l * .44, h], [-l * .64, .94]], y => w - .1 - (y - .92) * .42, GL,
         { cols: [GL, Wt, GL, GL], cap: GL, soft: 20 });
-      g.box(-w + .02, .97, -l * .08, -w + .06, h - .06, l * .02, DK, { top: false });   // 가운데 기둥(B필러)
-      g.box(w - .06, .97, -l * .08, w - .02, h - .06, l * .02, DK, { top: false });
+      mirrors(l * .26, .98);
       g.box(-.42, .5, l - .015, .42, .62, l + .01, DK);                                  // 앞 그릴
       wheels(l * .62, -l * .62, .32, .22);
       const rz = -l * .23;   // 지붕 가운데 (지붕은 -l*.44 ~ -l*.02)
@@ -89,7 +98,7 @@ const Traffic = (function () {
       g.extX([[-l + .05, .36], [l - .1, .36], [l, .52], [l - .02, .86], [l - .3, 1.05], [l * .36, 1.1], [-l + .1, 1.1], [-l, .95], [-l, .5]], tuck(.66, .17), Wt,
         { bev: .08, soft: 50, cols: [DK, BMP, Wt, Wt, Wt, Wt, Wt, Wt, BMP] });
       g.extX([[l * .38, 1.08], [l * .12, h], [-l * .9, h], [-l + .06, 1.08]], y => w - .09 - (y - 1.08) * .3, GL, { cols: [GL, Wt, GL, GL], cap: GL, soft: 20 });
-      g.box(-w + .03, 1.1, -l * .2, -w + .07, h - .05, -l * .1, DK, { top: false }); g.box(w - .07, 1.1, -l * .2, w - .03, h - .05, -l * .1, DK, { top: false });
+      mirrors(l * .3, 1.14);
       g.box(-.45, .62, l - .015, .45, .8, l + .01, DK);
       g.rbox(-w + .12, h, -l * .7, -w + .2, h + .06, l * .1, DK, { seg: 1 }); g.rbox(w - .2, h, -l * .7, w - .12, h + .06, l * .1, DK, { seg: 1 });   // 루프랙
       wheels(l * .62, -l * .62, .38, .25);
@@ -99,6 +108,7 @@ const Traffic = (function () {
         { bev: .07, soft: 30, cols: [DK, BMP, Wt, GL, Wt, Wt, Wt] });
       g.box(-w + .04, 1.15, l - .3, -w + .1, 1.72, l * .4, GL, { top: false }); g.box(w - .1, 1.15, l - .3, w - .04, 1.72, l * .4, GL, { top: false });   // 옆 창
       g.box(-.5, .7, l - .01, .5, 1.0, l + .01, DK);
+      mirrors(l - .32, 1.4, 1.5);
       g.rbox(-w, .72, -l, w, t.h, l * .31, [.85, .88, .9], { seg: 1, r: .08, b: .06 });                         // 짐칸
       g.box(-w + .05, .5, -l + .05, w - .05, .72, l * .33, DK, { top: false });                                  // 짐칸 아래 틀
       wheels(l * .68, -l * .6, .38, .26);
@@ -107,6 +117,7 @@ const Traffic = (function () {
       g.box(-w - .02, 1.3, -l + .4, w + .02, 2.4, l - .3, GL);
       g.box(-w + .1, 1.2, l - .02, w - .1, 2.5, l + .03, GL);
       g.box(-.7, .55, l - .01, .7, .8, l + .02, DK);
+      mirrors(l - .15, 2.3, 1.8);
       wheels(l * .7, -l * .65, .48, .3);
     } else { // 경쟁 라이더의 스쿠터
       g.wheel(0, .3, .7, .3, .11, WSEG, TYc, RIM, 0, true); g.wheel(0, .3, -.66, .3, .12, WSEG, TYc, RIM, 0, true);
