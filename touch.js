@@ -116,7 +116,10 @@
     const g = G(), P = Game.P, m = g.mode;
     if (m === 'play') {
       // 2026-11-27 사용자 배치: 콜 수락·거절·목적지 버튼은 뺐다 — 폰을 톡 하면 지도(주문 목록)가 열려 거기서 수락·거절·안내 대상 고르기
-      if (P.onBike) return [['브레이크', '🛑', 'h:Space', 'big'], ['니트로', '🚀', 'k:ShiftLeft'], ['경적', '📯', 'k:KeyQ'], ['내리기', '🚶', 'k:KeyE'], ['이용', '✋', 'k:KeyF']];
+      // 니트로: 오토바이 센터에서 개조하기 전에는 회색(눌러도 안내만), 쓴 뒤 다시 찰 때까지도 회색
+      const nitroOff = !Game.up('nitro') ? 'lock' : P.nitroCd > 0 ? 'cd' : '';
+      // 액셀 = 위 화살표(누르는 동안) — 조이스틱이 쓰는 W 와 따로라 왼손으로 방향만 잡고 오른손으로 가속할 수 있다
+      if (P.onBike) return [['브레이크', '🛑', 'h:Space', 'big'], ['액셀', '⏫', 'h:ArrowUp', 'acc'], ['니트로', '🚀', 'k:ShiftLeft', '', nitroOff], ['경적', '📯', 'k:KeyQ'], ['내리기', '🚶', 'k:KeyE'], ['이용', '✋', 'k:KeyF']];
       return [['주먹', '👊', 'm:0', 'big'], ['점프', '⤴️', 'k:Space'], ['가드', '🛡️', 'mh:2'], ['달리기', '🏃', 'h:ShiftLeft'], ['타기', '🛵', 'k:KeyE'], ['이용', '✋', 'k:KeyF']];
     }
     if (m === 'duel') return [['약공', '👊', 'm:0', 'big'], ['강공', '🦵', 'm:2'], ['가드', '🛡️', 'h:Space'], ['도발', '😤', 'k:KeyQ']];
@@ -126,23 +129,23 @@
     return [];
   }
   // 🛵 거리(play)에서는 자리를 따로 정한다 (2026-11-27 사용자가 직접 옮겨 본 배치)
-  //   오른쪽 줄(아래→위): 큰 버튼(브레이크) · a(내리기) · b(이용)
-  //   그 왼쪽 줄(아래→위): d(경적) · c(니트로) · e(걸을 때 달리기) — 폰은 그 왼쪽
+  //   오른쪽 줄(아래→위): 큰 버튼(브레이크) · acc(액셀, 같은 크기) — 걸을 때는 그 자리에 e(달리기)
+  //   그 왼쪽 줄(아래→위): d(경적) · c(니트로) · a(내리기) · b(이용) — 폰은 그 왼쪽
   const FREE = { '내리기': 'a', '타기': 'a', '이용': 'b', '니트로': 'c', '점프': 'c', '경적': 'd', '가드': 'd', '달리기': 'e' };
-  const freeP = b => (b[3] === 'big' ? 'big' : FREE[b[0]] || 'e');
+  const freeP = b => (b[3] === 'big' || b[3] === 'acc' ? b[3] : FREE[b[0]] || 'e');
   let sig = '';
   function render() {
     const free = G().mode === 'play';
     const B = buttons(), s = free + ':' + B.map(b => b.join('|')).join(',');
     if (s === sig) return; sig = s;
     // 오른쪽 위 작은 글자 = PC 키 (튜토리얼·안내문의 [F]·[E] 와 짝 맞추기)
-    const keyName = a => { const c = a.split(':')[1]; return /^Key/.test(c) ? c.slice(3) : c === 'Space' ? '␣' : /^Shift/.test(c) ? '⇧' : ''; };
+    const keyName = a => { const c = a.split(':')[1]; return /^Key/.test(c) ? c.slice(3) : c === 'Space' ? '␣' : /^Shift/.test(c) ? '⇧' : c === 'ArrowUp' ? '↑' : ''; };
     // 자리 고정 (3×3): 큰 버튼은 늘 오른쪽 아래, 콜 수락·거절은 맨 윗줄 — 콜이 떠도 다른 버튼이 움직이지 않는다
     //   1행: s5 · 거절 · 수락 / 2행: s3 · s1 · 큰 버튼 / 3행: s4 · s2 · 큰 버튼
     const SLOT = ['2/2', '3/2', '2/1', '3/1', '1/1'];
     let si = 0;
     const area = b => b[3] === 'big' ? 'grid-area: 2 / 3 / 4 / 4' : b[3] === 'ok' ? 'grid-area: 1 / 3' : b[3] === 'no' ? 'grid-area: 1 / 2' : b[3] === 'huge' ? '' : `grid-area: ${SLOT[si++] || 'auto'}`;
-    btnBox.innerHTML = B.map((b, i) => `<button class="tb ${b[3] || ''}" ${free ? `data-p="${freeP(b)}"` : `style="${area(b)}"`} data-i="${i}" data-a="${b[2]}"><span>${b[1]}</span><small>${b[0]}</small>${keyName(b[2]) && b[3] !== 'huge' ? `<em>${keyName(b[2])}</em>` : ''}</button>`).join('');
+    btnBox.innerHTML = B.map((b, i) => `<button class="tb ${b[3] || ''}${b[4] ? ' dis ' + b[4] : ''}" ${free ? `data-p="${freeP(b)}"` : `style="${area(b)}"`} data-i="${i}" data-a="${b[2]}"><span>${b[1]}</span><small>${b[0]}</small>${keyName(b[2]) && b[3] !== 'huge' ? `<em>${keyName(b[2])}</em>` : ''}</button>`).join('');
     btnBox.className = 'n' + B.length + (free ? ' free' : '');
   }
   function act(a, down) {
@@ -157,6 +160,7 @@
     e.preventDefault(); wake();
     for (const t of e.changedTouches) {
       const b = t.target.closest && t.target.closest('.tb'); if (!b) continue;
+      if (b.classList.contains('lock')) { UI.toast('🔒 니트로는 오토바이 센터에서 개조한 뒤 쓸 수 있어요'); continue; }
       pressed.set(t.identifier, b); b.classList.add('on'); act(b.dataset.a, true);
       buzz(12);
     }
