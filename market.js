@@ -564,7 +564,7 @@ const Market = (() => {
   };
 
   /* ---------- 📈 투자 앱 (Tab 메뉴) ---------- */
-  let pe = null, tab = 'stock', sel = { stock: 'BD24', coin: 'GLX' }, range = 'day', qty = 1, camt = 100000, fdir = 1, flev = 5, fmar = 100000, oN = 1;
+  let pe = null, tab = 'stock', sel = { stock: 'BD24', coin: 'GLX' }, exp = { stock: false, coin: false }, scrollTo = false, range = 'day', qty = 1, camt = 100000, fdir = 1, flev = 5, fmar = 100000, oN = 1;
   const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   function spark(arr, w, h, prevLine) {
     if (!arr || arr.length < 2) return `<svg width="${w}" height="${h}"></svg>`;
@@ -582,7 +582,7 @@ const Market = (() => {
         const k = b.dataset.iv, v = b.dataset.v;
         if (k === 'fav') { const m = mk(); if (m.fav[v]) delete m.fav[v]; else m.fav[v] = 1; UI.toast(m.fav[v] ? `⭐ ${nm(v)} 즐겨찾기 — 크게 오르내리면 폰으로 알려 준다` : `☆ ${nm(v)} 즐겨찾기 해제`); }
         else if (k === 'tab') tab = v;
-        else if (k === 'sel') { sel[tab] = v; qty = 1; }
+        else if (k === 'sel') { if (sel[tab] === v) exp[tab] = !exp[tab]; else { sel[tab] = v; exp[tab] = true; qty = 1; } scrollTo = exp[tab]; }
         else if (k === 'range') range = v;
         else if (k === 'q') qty = Math.max(1, v === 'max' ? maxQty() : v === 'all' ? ((mk().hold[sel.stock] || {}).q || 1) : qty + +v);
         else if (k === 'buyS') M.buyStock(sel.stock, qty);
@@ -619,14 +619,15 @@ const Market = (() => {
       <div class="seg ivtabs">${[['stock', '📈 주식'], ['coin', '🪙 코인'], ['deriv', m.edu ? '🎯 선물·옵션' : '🔒 선물·옵션'], ['note', `📒 정보 수첩 ${m.notes.filter(n => n.ok == null && n.dir).length ? '(' + m.notes.filter(n => n.ok == null && n.dir).length + ')' : ''}`]].map(([k, l]) => `<button data-iv="tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     if (tab === 'stock') h += stockTab(m, open); else if (tab === 'coin') h += coinTab(m); else if (tab === 'deriv') h += derivTab(m, open); else h += noteTab(m);
     pe.innerHTML = h;
+    if (scrollTo) { scrollTo = false; const d = pe.querySelector('.ivdet'); if (d) d.scrollIntoView({ block: 'nearest' }); }
   }
   function stockTab(m, open) {
     let L = '<div class="ivlist">';
+    const rows = [];
     for (const x of STOCKS) {
       const q = m.st[x.id], ch = q.p / q.prev - 1, hd = m.hold[x.id];
-      L += `<button class="ivrow ${sel.stock === x.id ? 'on' : ''}" data-iv="sel" data-v="${x.id}"><span class="fav ${m.fav[x.id] ? 'on' : ''}" data-iv="fav" data-v="${x.id}" title="즐겨찾기 — 오르내림 알림을 받는다">${m.fav[x.id] ? '★' : '☆'}</span><span class="nm">${x.name}<small>${SEC[x.sec]}</small></span>${spark(q.ticks, 70, 26, q.prev)}<span class="pr">${fmtP(q.p)}<small class="${cls(ch)}">${pct(ch)}${q.lim ? (q.lim > 0 ? ' ↑상' : ' ↓하') : ''}</small></span>${hd ? `<span class="hd">${hd.q}주</span>` : '<span class="hd"></span>'}</button>`;
+      rows.push(`<button class="ivrow ${sel.stock === x.id && exp.stock ? 'on' : ''}" data-iv="sel" data-v="${x.id}"><span class="fav ${m.fav[x.id] ? 'on' : ''}" data-iv="fav" data-v="${x.id}" title="즐겨찾기 — 오르내림 알림을 받는다">${m.fav[x.id] ? '★' : '☆'}</span><span class="nm">${x.name}<small>${SEC[x.sec]}</small></span>${spark(q.ticks, 70, 26, q.prev)}<span class="pr">${fmtP(q.p)}<small class="${cls(ch)}">${pct(ch)}${q.lim ? (q.lim > 0 ? ' ↑상' : ' ↓하') : ''}</small></span>${hd ? `<span class="hd">${hd.q}주</span>` : '<span class="hd"></span>'}<span class="ar">${sel.stock === x.id && exp.stock ? '▴' : '▾'}</span></button>`);
     }
-    L += '</div>';
     const x = SB[sel.stock], q = m.st[x.id], hd = m.hold[x.id], ch = q.p / q.prev - 1;
     const arr = range === 'day' ? q.ticks : q.closes.concat(open ? [q.p] : []);
     const ev = hd ? hd.q * q.p : 0, pl = hd ? ev * (1 - FEE_SELL) - hd.cost : 0;
@@ -639,15 +640,16 @@ const Market = (() => {
         <div class="qrow">예상 ${won(q.p * qty)} <small style="color:#9aa6b2">(사기 수수료 0.015% · 팔기 수수료·세금 0.23%)</small></div>
         <div class="qrow"><button class="btn buy" data-iv="buyS" ${open ? '' : 'disabled'}>매수</button><button class="btn sell" data-iv="sellS" ${open && hd ? '' : 'disabled'}>매도</button></div>
         ${open ? '' : `<div class="dwhy">장이 닫혀 있다 — ${nextOpenTxt()}</div>`}</div></div>`;
-    return `<div class="ivw">${L}${R}</div>`;
+    STOCKS.forEach((x, i) => { L += rows[i]; if (exp.stock && sel.stock === x.id) L += R; });
+    return `<div class="ivw">${L}</div></div><div class="ivhint">종목을 누르면 아래로 상세가 열린다 · 한 번 더 누르면 닫힌다</div>`;
   }
   function coinTab(m) {
     let L = '<div class="ivlist">';
+    const rows = [];
     for (const c of COINS) {
       const q = m.cn[c.id], ch = q.p / q.h24[0] - 1, hd = m.coin[c.id];
-      L += `<button class="ivrow ${sel.coin === c.id ? 'on' : ''}" data-iv="sel" data-v="${c.id}"><span class="fav ${m.fav[c.id] ? 'on' : ''}" data-iv="fav" data-v="${c.id}" title="즐겨찾기 — 오르내림 알림을 받는다">${m.fav[c.id] ? '★' : '☆'}</span><span class="nm">${c.name}<small>${c.id}</small></span>${spark(q.h24, 70, 26)}<span class="pr">${fmtP(q.p)}<small class="${cls(ch)}">${pct(ch)}</small></span><span class="hd">${hd ? won(hd.q * q.p) : ''}</span></button>`;
+      rows.push(`<button class="ivrow ${sel.coin === c.id && exp.coin ? 'on' : ''}" data-iv="sel" data-v="${c.id}"><span class="fav ${m.fav[c.id] ? 'on' : ''}" data-iv="fav" data-v="${c.id}" title="즐겨찾기 — 오르내림 알림을 받는다">${m.fav[c.id] ? '★' : '☆'}</span><span class="nm">${c.name}<small>${c.id}</small></span>${spark(q.h24, 70, 26)}<span class="pr">${fmtP(q.p)}<small class="${cls(ch)}">${pct(ch)}</small></span><span class="hd">${hd ? won(hd.q * q.p) : ''}</span><span class="ar">${sel.coin === c.id && exp.coin ? '▴' : '▾'}</span></button>`);
     }
-    L += '</div>';
     const c = CB[sel.coin], q = m.cn[c.id], hd = m.coin[c.id], ch = q.p / q.h24[0] - 1;
     const arr = range === 'day' ? q.h24 : q.closes.concat([q.p]), ev = hd ? hd.q * q.p : 0, pl = hd ? ev * (1 - COIN_FEE) - hd.cost : 0;
     const R = `<div class="ivdet"><div class="dh"><span class="fav big2 ${m.fav[c.id] ? 'on' : ''}" data-iv="fav" data-v="${c.id}">${m.fav[c.id] ? '★ 즐겨찾기' : '☆ 즐겨찾기'}</span><b>${c.name}</b> <small>${c.id}</small><div class="big ${cls(ch)}">${fmtP(q.p)}원 <small>24시간 ${pct(ch)}</small></div><div class="dd">${esc(c.desc)} · 상·하한 없음 · 자는 동안에도 움직인다</div></div>
@@ -657,7 +659,8 @@ const Market = (() => {
       <div class="ivtrade"><div class="qrow">금액 <input type="number" min="1000" step="1000" value="${camt}" data-in="camt"> 원 <button class="btn" data-iv="camt" data-v="10000">1만</button><button class="btn" data-iv="camt" data-v="100000">10만</button><button class="btn" data-iv="camt" data-v="1000000">100만</button><button class="btn" data-iv="camt" data-v="all">전액</button></div>
         <div class="qrow"><button class="btn buy" data-iv="buyC">매수</button>${hd ? `<button class="btn sell" data-iv="sellC" data-v="0.25">25% 매도</button><button class="btn sell" data-iv="sellC" data-v="0.5">50% 매도</button><button class="btn sell" data-iv="sellC" data-v="1">전부 매도</button>` : ''}</div>
         <div class="dwhy" style="color:#9aa6b2">수수료 0.05% · 24시간 거래</div></div></div>`;
-    return `<div class="ivw">${L}${R}</div>`;
+    COINS.forEach((c, i) => { L += rows[i]; if (exp.coin && sel.coin === c.id) L += R; });
+    return `<div class="ivw">${L}</div></div><div class="ivhint">종목을 누르면 아래로 상세가 열린다 · 한 번 더 누르면 닫힌다</div>`;
   }
   function derivTab(m, open) {
     if (!m.edu) return `<div class="ivlock">🔒 <b>선물·옵션은 교육을 받아야 거래할 수 있습니다</b><br>중앙로 <b>📈 은하증권 본사</b>(지도의 📈)에 가서 <kbd>F</kbd> → 상담·교육 → 파생상품 투자 교육 (${won(EDU_PRICE)} · 2시간)<br><small>선물: 은하지수가 오를지 내릴지에 레버리지(2·5·10배)로 베팅 — 증거금의 90%를 잃으면 강제 청산<br>옵션: 오늘 15:30 만기 콜(오른다)·풋(내린다) — 잃는 건 산 값까지, 맞으면 몇 배</small></div>`;

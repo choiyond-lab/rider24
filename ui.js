@@ -19,7 +19,10 @@ const UI = (function () {
     ['mega', '🏬 대형 건물'], ['cplx', '🏢 아파트 단지'], ['calls', '📦 콜·주문'], ['route', '🧭 경로'], ['wp', '🚩 경유지'], ['events', '🚧 통제·검문'],
     ['school', '🏫 학교·보호구역'], ['bus', '🚌 버스 노선·정류장'],
   ];
-  U.set.layers = Object.assign(Object.fromEntries(LAYERS.map(l => [l[0], true])), U.set.layers || {});
+  // 처음엔 등고선·버스 노선·음식점은 꺼 둔다 (지도가 너무 복잡해서). 예전 저장 설정도 한 번만 이 기본값으로 맞춘다
+  const LAYER_OFF = ['terrain', 'bus', 'rest'];
+  if ((U.set.layVer || 0) < 2) { U.set.layers = Object.assign(U.set.layers || {}, Object.fromEntries(LAYER_OFF.map(k => [k, false]))); U.set.layVer = 2; }
+  U.set.layers = Object.assign(Object.fromEntries(LAYERS.map(l => [l[0], !LAYER_OFF.includes(l[0])])), U.set.layers || {});
   const LY = k => U.set.layers[k] !== false;
   if (![10, 15, 20].includes(U.set.notif)) U.set.notif = 15;   // 예전 설정값(5·7초)은 새 기본값으로
   function saveSet() { try { localStorage.setItem(SET_KEY, JSON.stringify(U.set)); } catch (e) { /* 저장 불가 */ } }
@@ -671,8 +674,10 @@ const UI = (function () {
   }
 
   /* ---------- Tab 메뉴: 지도·상태·통계·설정 ---------- */
-  let bigBase = null, baseS = 0, bigS = 1, zoom = 1, vx = 0, vy = 0, rebaseT = 0, drag = null, menuPage = 'map', focusId = null, hoverId = null;
+  let bigBase = null, bOx = 0, bOy = 0, baseS = 0, bigS = 1, zoom = 1, vx = 0, vy = 0, rebaseT = 0, drag = null, menuPage = 'map', focusId = null, hoverId = null;
   const curS = () => bigS * zoom;
+  const MAX_PXM = 6;   // 최대 확대: 1m = 6px (골목·건물 하나하나 보이게). 화면이 작을수록 배율 숫자는 커진다
+  const maxZoom = () => Math.max(3.5, MAX_PXM / bigS);
   U.menu = function (on, page) {
     mapOpen = on;
     el.bigmap.style.display = on ? 'flex' : 'none';
@@ -736,6 +741,7 @@ const UI = (function () {
     }
     h += '</div><div class="binfo">칸에 마우스를 올리면 설명 · 두 번 누르면 먹기/입기 · 장비 칸을 누르면 벗기</div></div></div>';
     el.pgBag.innerHTML = h;
+    fitBag();
     prev = null;   // 캔버스가 새로 생겼으니 미리보기도 새로
   }
   // 탭을 바꾸거나 키를 누르면 떠 있던 툴팁을 숨긴다 (다음에 마우스를 움직이면 다시 뜬다)
@@ -752,6 +758,17 @@ const UI = (function () {
     const W = tip.offsetWidth, H = tip.offsetHeight;
     tip.style.left = Math.min(window.innerWidth - W - 8, ev.clientX + 16) + 'px'; tip.style.top = Math.min(window.innerHeight - H - 8, ev.clientY + 14) + 'px';
   });
+  // 가방 창: 내용이 창보다 넓으면 옆으로 스크롤되지 않게 전체를 창 너비에 맞춰 줄인다
+  function fitBag() {
+    const pg = el.pgBag, w = pg && pg.querySelector('.bagw'); if (!w || !pg.classList.contains('on')) return;
+    w.style.zoom = ''; w.style.width = '';
+    const cs = getComputedStyle(pg), avail = pg.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    w.style.width = 'max-content';   // 줄이지 않았을 때의 본래 너비
+    const nat = w.getBoundingClientRect().width;
+    w.style.width = '';
+    if (nat > avail + 1) { w.style.zoom = (avail / nat).toFixed(4); w.style.width = nat + 'px'; }
+  }
+  window.addEventListener('resize', () => { if (mapOpen && menuPage === 'bag') fitBag(); });
   U.renderBag = renderBag;
   // 가방 탭 클릭
   document.addEventListener('click', ev => {
@@ -794,10 +811,18 @@ const UI = (function () {
     if (focusId != null && !findOrder(focusId)) focusId = null;
     rebase(); renderOrders(true); renderWp(); drawBigDyn();
   }
+  // 바탕 지도: 작으면 도시 전체를 한 장으로, 크게 확대했으면 보이는 곳 둘레(화면 2배)만 그린다 (캔버스가 너무 커지지 않게)
   function rebase() {
     baseS = curS();
-    bigBase = document.createElement('canvas'); bigBase.width = Math.ceil(SX * baseS); bigBase.height = Math.ceil(SZ * baseS);
-    drawBigStatic(bigBase.getContext('2d'), baseS);
+    const W = el.bigCv.width, H = el.bigCv.height, mw = Math.ceil(SX * baseS), mh = Math.ceil(SZ * baseS);
+    let bw = mw, bh = mh; bOx = 0; bOy = 0;
+    if (mw * mh > 8e6) {
+      bw = Math.min(mw, W * 2); bh = Math.min(mh, H * 2);
+      bOx = Math.round(clamp(vx - (bw - W) / 2, 0, mw - bw)); bOy = Math.round(clamp(vy - (bh - H) / 2, 0, mh - bh));
+    }
+    bigBase = document.createElement('canvas'); bigBase.width = bw; bigBase.height = bh;
+    const g = bigBase.getContext('2d'); g.translate(-bOx, -bOy);
+    drawBigStatic(g, baseS);
   }
   function clampView() {
     const W = el.bigCv.width, H = el.bigCv.height, S = curS(), mw = SX * S, mh = SZ * S;
@@ -808,7 +833,7 @@ const UI = (function () {
   function canvasXY(e) { const r = el.bigCv.getBoundingClientRect(); return [(e.clientX - r.left) * el.bigCv.width / r.width, (e.clientY - r.top) * el.bigCv.height / r.height]; }
   function setZoom(nz, cx, cy) {
     const [wx, wy] = toWorld(cx, cy);
-    zoom = clamp(nz, 1, 3.5);
+    zoom = clamp(nz, 1, maxZoom());
     vx = wx * curS() - cx; vy = wy * curS() - cy; clampView();
     rebaseT = 0.15; el.mapTip.style.display = 'none';
   }
@@ -880,18 +905,24 @@ const UI = (function () {
   }
 
   /* ----- 지도 입력 ----- */
+  // 지도 필터: 버튼 하나(🗂 필터 n/13)를 누르면 목록이 펼쳐지고, 거기서 하나씩 켜고 끈다
+  let filtOpen = false;
   function renderFilters() {
     const box = document.getElementById('mapFilt'); if (!box) return;
-    const all = LAYERS.every(l => LY(l[0]));
-    box.innerHTML = `<span class="mf all ${all ? 'on' : ''}" data-ly="*">${all ? '모두 끄기' : '모두 켜기'}</span>`
-      + LAYERS.map(l => `<span class="mf ${LY(l[0]) ? 'on' : ''}" data-ly="${l[0]}">${l[1]}</span>`).join('');
+    const all = LAYERS.every(l => LY(l[0])), n = LAYERS.filter(l => LY(l[0])).length;
+    box.classList.toggle('open', filtOpen);
+    box.innerHTML = `<span class="mfbtn" data-ly="#">🗂 지도 필터 <b>${n}/${LAYERS.length}</b> ${filtOpen ? '▴' : '▾'}</span>`
+      + (filtOpen ? `<div class="mfp"><span class="mf all" data-ly="*">${all ? '모두 끄기' : '모두 켜기'}</span>`
+        + LAYERS.map(l => `<span class="mf ${LY(l[0]) ? 'on' : ''}" data-ly="${l[0]}"><i>${LY(l[0]) ? '✔' : ''}</i>${l[1]}</span>`).join('') + '</div>' : '');
   }
+  U.closeFilters = () => { if (filtOpen) { filtOpen = false; renderFilters(); } };
   function initFilters() {
     const box = document.getElementById('mapFilt'); if (!box) return;
     renderFilters();
     box.addEventListener('click', e => {
       const c = e.target.closest('[data-ly]'); if (!c) return;
       const k = c.dataset.ly;
+      if (k === '#') { filtOpen = !filtOpen; renderFilters(); Fx.sfx('step'); return; }
       if (k === '*') { const on = !LAYERS.every(l => LY(l[0])); for (const l of LAYERS) U.set.layers[l[0]] = on; }
       else U.set.layers[k] = !LY(k);
       saveSet(); renderFilters();
@@ -900,6 +931,11 @@ const UI = (function () {
       el.mapTip.style.display = 'none';
     });
     box.addEventListener('mousedown', e => e.stopPropagation());
+    box.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+    box.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+    // 지도의 다른 곳을 누르면 필터 목록을 닫는다
+    el.bigCv.addEventListener('mousedown', () => U.closeFilters());
+    el.bigCv.addEventListener('touchstart', () => U.closeFilters(), { passive: true });
   }
   function initMapInput() {
     initFilters();
@@ -1143,7 +1179,10 @@ const UI = (function () {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = '#10161d'; g.fillRect(0, 0, cv.width, cv.height);
     g.setTransform(1, 0, 0, 1, -vx, -vy);
-    g.drawImage(bigBase, 0, 0, SX * s, SZ * s);
+    { const k = s / baseS, x0 = bOx * k, y0 = bOy * k, x1 = x0 + bigBase.width * k, y1 = y0 + bigBase.height * k;
+      // 끌어서 그려 둔 범위 밖이 보이면 바로 다시 그린다 (도시 끝은 원래 비어 있으니 빼고)
+      if (rebaseT <= 0 && ((vx < x0 - 1 && x0 > 0) || (vy < y0 - 1 && y0 > 0) || (vx + cv.width > x1 + 1 && x1 < SX * s - 1) || (vy + cv.height > y1 + 1 && y1 < SZ * s - 1))) rebase();
+      const k2 = s / baseS; g.drawImage(bigBase, bOx * k2, bOy * k2, bigBase.width * k2, bigBase.height * k2); }
     const ev = D && D.event;
     if (ev && LY('events')) {
       g.strokeStyle = D.eventOn ? '#ff3b30' : 'rgba(255,90,74,.5)'; g.lineWidth = Math.max(3, ev.hw * 1.4 * s); g.setLineDash(D.eventOn ? [] : [6, 5]); g.lineJoin = 'round';
@@ -1354,7 +1393,7 @@ const UI = (function () {
         U.set[k] = v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v;
         saveSet(); U.applySettings(); el.pgSettings.innerHTML = settingsHtml(); return;
       }
-      if (e.target.closest('[data-setreset]')) { U.set = Object.assign({}, DEF_SET); saveSet(); U.applySettings(); el.pgSettings.innerHTML = settingsHtml(); return; }
+      if (e.target.closest('[data-setreset]')) { U.set = Object.assign({}, DEF_SET, { layers: U.set.layers, layVer: U.set.layVer }); saveSet(); U.applySettings(); el.pgSettings.innerHTML = settingsHtml(); return; }
       const oa = e.target.closest('[data-oact]');
       if (oa) { if (!oa.disabled) orderAct(oa.dataset.oact, +oa.dataset.id); return; }
       const oc = e.target.closest('[data-oid]');

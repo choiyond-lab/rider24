@@ -165,9 +165,11 @@ const Game = (function () {
     UI.resize && UI.resize();
   }
   const box = (w, h, d, color, x, y, z, parent, basic) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), basic ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshLambertMaterial({ color }));
+    const m = new THREE.Mesh(World.rboxGeo(w, h, d, { seg: 2, r: .6, b: .45 }), basic ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshLambertMaterial({ color }));   // 2026-11-27: 모서리가 둥근 상자
     m.position.set(x, y, z); parent.add(m); return m;
   };
+  // 둥근 바퀴 (타이어·휠·허브, 굴대 = x)
+  const dashWheel = (r, w) => { const g = new World.GB(); g.wheel(0, 0, 0, r, w, 32, [.06, .06, .07], [.72, .74, .78], 0); return g.build(); };
   function buildDash() {
     dash = new THREE.Group(); dash.position.set(0, -0.29, -0.4); dash.scale.setScalar(0.8); rig.add(dash);
     box(0.74, 0.03, 0.03, 0x18181a, 0, 0.06, 0, dash);                         // 핸들바
@@ -190,8 +192,8 @@ const Game = (function () {
     box(0.2, 0.08, 0.06, 0xfff4c8, 0, -0.2, -0.26, dash, true);                 // 전조등
     box(0.16, 0.06, 0.5, 0x2ac1bc, 0, -0.66, -0.5, dash);                       // 앞 펜더
     {
-      const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.12, 18), new THREE.MeshLambertMaterial({ color: 0x141416 }));
-      wh.rotation.z = Math.PI / 2; wh.position.set(0, -0.72, -0.52); dash.add(wh);
+      const wh = new THREE.Mesh(dashWheel(0.3, 0.12), new THREE.MeshLambertMaterial({ vertexColors: true }));
+      wh.position.set(0, -0.72, -0.52); dash.add(wh);
       box(0.04, 0.4, 0.04, 0x9aa0a8, -0.09, -0.62, -0.42, dash); box(0.04, 0.4, 0.04, 0x9aa0a8, 0.09, -0.62, -0.42, dash); // 포크
     }
     box(0.48, 0.05, 0.62, 0x2ac1bc, 0, -0.9, 0.16, dash);                       // 발판 차체
@@ -209,7 +211,7 @@ const Game = (function () {
       const arm = tint(box(0.058, 0.058, 0.26, 0x4a5262, sx * 0.34, 0.05, 0.15, dash), 'fore'); // 팔뚝 (손목→팔꿈치)
       arm.rotation.set(0.3, -sx * 0.18, 0); dashHands[sx].push(arm);
       // 위팔 (어깨→팔꿈치, 핸들을 꺾거나 주먹을 뻗으면 팔꿈치를 따라 매 프레임 다시 잇는다)
-      const ua = tint(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x2ac1bc })), 'shirt'); dash.add(ua);
+      const ua = tint(new THREE.Mesh(World.rboxGeo(1, 1, 1, { seg: 3, r: 1, b: .2 }), new THREE.MeshLambertMaterial({ color: 0x2ac1bc })), 'shirt'); dash.add(ua);
       dashArms[sx] = { fore: arm, up: ua, sh: new THREE.Vector3(sx * 0.25, 0.04, 0.64) };
       tint(box(0.13, 0.1, 0.17, 0x2ac1bc, sx * 0.24, 0.03, 0.65, dash), 'shirt');      // 어깨
       box(0.05, 0.3, 0.012, 0xc87818, sx * 0.13, -0.06, 0.517, dash);                     // 배달 가방 멜빵
@@ -228,8 +230,8 @@ const Game = (function () {
     box(0.48, 0.04, 0.9, 0x1f9a96, 0, -0.5, 1.15, dash);                           // 카울 윗선
     for (const sx of [-1, 1]) { box(0.02, 0.1, 0.62, 0x2ac1bc, sx * 0.245, -0.94, 0.16, dash); box(0.06, 0.025, 0.1, 0x222428, sx * 0.27, -0.72, 0.98, dash); }   // 발판 옆 치마 · 뒷자리 발판
     {
-      const rw = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.13, 18), new THREE.MeshLambertMaterial({ color: 0x141416 }));
-      rw.rotation.z = Math.PI / 2; rw.position.set(0, -0.74, 1.48); dash.add(rw);
+      const rw = new THREE.Mesh(dashWheel(0.28, 0.13), new THREE.MeshLambertMaterial({ vertexColors: true }));
+      rw.position.set(0, -0.74, 1.48); dash.add(rw);
       box(0.18, 0.05, 0.42, 0x1f9a96, 0, -0.43, 1.6, dash);                          // 뒤 펜더
     }
     box(0.22, 0.06, 0.04, 0xff3030, 0, -0.5, 1.66, dash, true);                     // 미등
@@ -292,11 +294,31 @@ const Game = (function () {
     dash.visible = true;
   }
   function buildBike() {
+    // 2026-11-27: 상자 → 둥근 부품을 한 도형으로 합친 스쿠터 (둥근 바퀴·휠, 레그실드·카울 곡면). 앞 = +z
     bikeMesh = new THREE.Group();
-    box(0.12, 0.6, 0.6, 0x101010, 0, 0.3, 0.68, bikeMesh); box(0.12, 0.6, 0.6, 0x101010, 0, 0.3, -0.68, bikeMesh);
-    box(0.34, 0.45, 1.5, 0x2ac1bc, 0, 0.55, 0, bikeMesh); box(0.3, 0.12, 0.7, 0x1a1a1a, 0, 0.84, -0.2, bikeMesh);
-    box(0.7, 0.05, 0.05, 0x1a1a1a, 0, 1.08, 0.55, bikeMesh); box(0.08, 0.55, 0.08, 0x1a1a1a, 0, 0.82, 0.55, bikeMesh);
-    box(0.6, 0.55, 0.55, 0xf4f4f4, 0, 1.12, -0.72, bikeMesh);
+    const g = new World.GB(), C = h => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];
+    const TEAL = C(0x2ac1bc), TEAL2 = C(0x1f9a96), DK = [.07, .07, .08], TIRE = [.06, .06, .07], RIM = [.72, .74, .78], MET = [.62, .64, .68];
+    const R = (x0, y0, z0, x1, y1, z1, c, o) => g.rbox(x0, y0, z0, x1, y1, z1, c, Object.assign({ seg: 3, r: .7, b: .5, bottom: true }, o));
+    g.wheel(0, .3, .68, .3, .13, 28, TIRE, RIM, 0); g.wheel(0, .3, -.68, .3, .14, 28, TIRE, RIM, 0);   // 앞·뒤 바퀴
+    R(-.2, .3, -.32, .2, .44, .46, TEAL, { r: .5 });                                   // 발판 차체
+    R(-.185, .44, -.3, .185, .455, .42, [.12, .13, .15], { seg: 2, r: .4, b: .2 });       // 고무 매트
+    R(-.25, .38, .4, .25, 1.0, .6, TEAL, { r: .75 });                                   // 레그실드
+    R(-.1, .56, .48, .1, .66, .98, TEAL2, { r: .9 });                                   // 앞 펜더
+    for (const s of [-1, 1]) R(s * .075 - .022, .3, .64, s * .075 + .022, .98, .7, MET, { seg: 2, r: 1, b: .3 });   // 포크
+    R(-.05, .92, .46, .05, 1.1, .58, DK, { seg: 2, r: 1 });                            // 조향축
+    R(-.37, 1.04, .5, .37, 1.1, .56, DK, { seg: 2, r: 1, b: .3 });                     // 핸들바
+    for (const s of [-1, 1]) R(s * .37 - .07, 1.03, .49, s * .37 + .07, 1.11, .57, [.03, .03, .03], { seg: 2, r: 1 });   // 손잡이
+    R(-.16, .95, .56, .16, 1.06, .7, TEAL, { r: .8 });                                  // 앞 카울
+    R(-.08, .94, .66, .08, 1.02, .72, [1.3, 1.3, 1.1], { seg: 2, r: .8 });              // 전조등
+    R(-.21, .42, -1.02, .21, .86, -.22, TEAL, { seg: 4, r: .85, b: .6 });                // 뒤 카울
+    R(-.17, .84, -.86, .17, .96, -.08, [.08, .08, .09], { seg: 4, r: .85, b: .7 });      // 시트
+    R(-.1, .58, -1.1, .1, .66, -.8, TEAL2, { r: .9 });                                  // 뒤 펜더
+    R(-.1, .7, -1.05, .1, .76, -1.01, [1.3, .15, .12], { seg: 2 });                    // 미등
+    R(.17, .22, -1.02, .28, .34, -.42, MET, { seg: 3, r: 1 });                          // 머플러
+    R(-.27, .82, -1.0, .27, .86, -.45, [.15, .15, .16], { seg: 1, r: .2, b: .3 });      // 짐받이
+    R(-.3, .86, -1.0, .3, 1.4, -.45, [.96, .96, .96], { seg: 2, r: .25, b: .25 });      // 배달통
+    R(-.305, 1.3, -1.005, .305, 1.37, -.445, C(0xffa030), { seg: 2, r: .25, b: .2 });  // 배달통 띠
+    bikeMesh.add(new THREE.Mesh(g.build(), new THREE.MeshLambertMaterial({ vertexColors: true })));
     neon = new THREE.PointLight(0xb040ff, 0, 7, 1.5); neon.position.set(0, 0.25, 0); bikeMesh.add(neon);
     bikeMesh.scale.setScalar(CFG.VSCALE); bikeMesh.visible = false; scene.add(bikeMesh);
   }
@@ -1025,6 +1047,7 @@ const Game = (function () {
         Fx.bubble(o.x, 2.3, o.z, a.kind === 'ped' ? '아야야…' : '잠깐만요!', 1.6, 0.8);
       }
       const dP = Math.hypot(P.x - a.x, P.z - a.z);
+      if (typeof AccUI !== 'undefined') AccUI.prefetch(a);   // 상대가 걸어오는 동안 사고 화면 그림을 미리 읽는다
       if (o.active) {
         const dx = P.x - o.x, dz = P.z - o.z, d = Math.hypot(dx, dz);
         o.hx = dx / (d || 1); o.hz = dz / (d || 1);
@@ -1998,23 +2021,24 @@ const Game = (function () {
       }
       fitArms();
     } else {
-      // 쿼터뷰: 캐릭터 뒤쪽 위에서 가깝게 (높은 건물은 잘라서 시야 확보)
-      World.clip.constant = CURB + 2.6;   // 카메라~주인공 사이 상자 안에서만 이 높이 위를 자른다
+      // 쿼터뷰: 캐릭터 뒤쪽 위에서 가깝게
+      //   2026-11-27: 예전엔 카메라~주인공 사이 높은 건물을 잘라 냈다(벽에 구멍) → 이제 건물에 막히면 막힌 곳 앞까지 카메라를 당겨 온다(확대)
+      World.clip.constant = 1000;
       if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
       rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); P.lookYaw = P.lookPitch = 0;
-      // 카메라와 캐릭터 사이를 건물(잘린 높이 아래 벽)이 가리면, 가리지 않을 때까지 카메라를 더 위로 세운다
       const CD = 9.6;
       // 하늘 보기: 마우스를 더 내리면(camPitch < 0.12) 카메라는 낮게 두고 시선만 위로 든다
       const LOW = 0.12, lookUp = Math.max(0, LOW - G.camPitch);
-      let pit = Math.max(LOW, G.camPitch);
-      for (let k = 0; k < 12 && sightBlocked(pit, CD); k++) pit = Math.min(1.48, pit + 0.08);
-      G.camPitchEff = G.camPitchEff === undefined ? pit : G.camPitchEff + (pit - G.camPitchEff) * Math.min(1, (pit > G.camPitchEff ? 8 : 2.5) * dt);
-      const hz = Math.cos(G.camPitchEff) * CD;
+      const pit = Math.max(LOW, G.camPitch);
+      G.camPitchEff = G.camPitchEff === undefined ? pit : G.camPitchEff + (pit - G.camPitchEff) * Math.min(1, 10 * dt);
+      // 건물에 막히면 바로 당기고, 트이면 천천히 다시 물러난다
+      const want = CD * camReach(G.camPitchEff, CD);
+      G.camDistEff = G.camDistEff === undefined || want < G.camDistEff ? want : G.camDistEff + (want - G.camDistEff) * Math.min(1, 2.5 * dt);
+      const CDe = G.camDistEff, hz = Math.cos(G.camPitchEff) * CDe;
       const th = World.surfY(P);
-      camera.position.set(P.x + Math.sin(G.camYaw) * hz, Math.sin(G.camPitchEff) * CD + (P.slab ? CURB : 0) + th, P.z + Math.cos(G.camYaw) * hz); camera.lookAt(P.x, 0.6 + P.jumpY * 0.5 + (P.slab ? CURB : 0) + th, P.z);
+      camera.position.set(P.x + Math.sin(G.camYaw) * hz, Math.sin(G.camPitchEff) * CDe + (P.slab ? CURB : 0) + th, P.z + Math.cos(G.camYaw) * hz); camera.lookAt(P.x, 0.6 + P.jumpY * 0.5 + (P.slab ? CURB : 0) + th, P.z);
       G.lookUpEff = (G.lookUpEff || 0) + (lookUp - (G.lookUpEff || 0)) * Math.min(1, 8 * dt);
       if (G.lookUpEff > 0.001) camera.rotateX(G.lookUpEff);
-      World.setClipBox(camera.position.x, camera.position.z, P.x, P.z);
       neon.position.y = 0.25 + Terrain.h(P.bx, P.bz) + (P.bLift || 0);
       dash.visible = false;
       bikeMesh.visible = true; bikeMesh.position.set(P.bx, P.bLift ? P.bLift : World.onSlab(P.bx, P.bz) ? CURB : 0, P.bz); bikeMesh.rotation.y = P.byaw; bikeMesh.rotation.z = 0.12;
@@ -2024,6 +2048,17 @@ const Game = (function () {
     }
   }
   // 도보 시점: 카메라 → 캐릭터 시선이 건물 벽(잘린 높이 아래)을 지나는지 (평면 좌표로 판단)
+  // 주인공 머리에서 카메라 쪽으로 나아가다 건물(벽·지붕 아래)에 처음 닿는 곳까지의 비율 (0~1, 안 닿으면 1)
+  //   벽에서 0.45m 앞에 멈춰 벽이 화면을 덮지 않게 (벽에 바짝 붙으면 0.6m 까지 당긴다)
+  function camReach(pitch, CD) {
+    const hz = Math.cos(pitch) * CD, cx = P.x + Math.sin(G.camYaw) * hz, cz = P.z + Math.cos(G.camYaw) * hz, cy = Math.sin(pitch) * CD;
+    const ty = 1.0, N = 48, M = 0.45;
+    for (let i = 1; i <= N; i++) {
+      const t = i / N, x = P.x + (cx - P.x) * t, z = P.z + (cz - P.z) * t, y = ty + (cy - ty) * t;
+      for (const s of World.solidsNear(x, z)) if (s.h !== undefined && y < s.h + M && x > s.x0 - M && x < s.x1 + M && z > s.z0 - M && z < s.z1 + M && (MapGen.geo.inside([x, z], s.poly) || MapGen.geo.polyDist([x, z], s.poly) < M)) return Math.max(0.6 / CD, (i - 1) / N);
+    }
+    return 1;
+  }
   function sightBlocked(pitch, CD) {
     const hz = Math.cos(pitch) * CD, cx = P.x + Math.sin(G.camYaw) * hz, cz = P.z + Math.cos(G.camYaw) * hz, cy = Math.sin(pitch) * CD;
     const CUT = CURB + 2.6, M = 0.35;   // 발끝까지 보이게, 건물 둘레는 조금 넉넉히
@@ -2537,6 +2572,7 @@ const Game = (function () {
   const camWorld = new THREE.Vector3();
   function tick(dt) {
     if (G.mode === 'play' || G.mode === 'stairs' || G.mode === 'photo' || G.mode === 'elevator' || G.mode === 'door') step(dt);
+    if (G.mode === 'play' && (G.pfT = (G.pfT || 0) - dt) <= 0) { G.pfT = 1; Rest.preloadNear(P.x, P.z); }   // 가까운 가게 그림 미리 읽기
     else if (G.mode === 'title') titleStep(dt);
     else if (G.mode === 'rest') Rest.update(dt);
     else if (G.mode === 'home') Home.update(dt);

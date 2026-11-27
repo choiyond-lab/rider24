@@ -21,6 +21,13 @@ const Rest = (() => {
   const imgCache = {};
   const img = src => { if (!src) return null; let i = imgCache[src]; if (!i) { i = imgCache[src] = new Image(); i.src = src; } return i.complete && i.naturalWidth ? i : null; };
 
+  // 🏃 가까운(60m) 음식점·시설의 배경·직원 그림을 미리 읽어 둔다 — 들어갔을 때 바로 새 그림이 뜨게 (game.js 가 1초마다 부른다)
+  const pre = new Set();
+  R.preloadNear = function (x, z) {
+    const crew = (key, kind) => { const c = crewOf(key, kind); for (const k of ['owner', 'staff1', 'staff2']) if (c[k] && c[k].img) img(c[k].img); };
+    for (const r of World.restaurants) if (!pre.has(r) && Math.hypot(r.door.x - x, r.door.z - z) < 60) { pre.add(r); img(R.ART.bg[r.rest.name]); img(R.ART.food[r.rest.name]); crew(r.name, 'rest'); }
+    for (const p of World.places) if (KIND[p.kind] && !pre.has(p) && Math.hypot(p.x - x, p.z - z) < 60) { pre.add(p); img(R.ART.bg[p.kind]); crew(p.kind + ':' + (p.name || '') + ':' + Math.round(p.x) + ',' + Math.round(p.z), p.kind); }
+  };
   /* ---------- 시설 종류 ---------- */
   const KIND = {
     cafe: { col: '#7a5a3a', icon: '☕', title: '카페', uni: 'apron', role: { owner: '사장님', staff1: '바리스타', staff2: '바리스타' }, buy: '☕ 주문하기', buySub: '커피·빵 사 두기' },
@@ -576,7 +583,14 @@ const Rest = (() => {
   function drawBg() {
     const g = el.bg.getContext('2d'), W = 960, H = 720;
     const src = R.ART.bg[cur.rest ? cur.rest.rest.name : cur.kind], art = img(src);
-    if (!art && src) { const im = imgCache[src], c0 = cur; if (im && !im.complete) im.addEventListener('load', () => { if (cur === c0) drawBg(); }, { once: true }); }   // 그림이 늦게 오면 그때 다시
+    if (!art && src) {
+      const im = imgCache[src], c0 = cur;
+      if (im && !im.complete) {   // 그림이 늦게 오면: 예전 코드 그림을 잠깐 보여 주지 말고 빈 배경으로 기다렸다가 그때 다시
+        const re = () => { if (cur === c0) drawBg(); };
+        im.addEventListener('load', re, { once: true }); im.addEventListener('error', re, { once: true });
+        const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#2a3442'); gr.addColorStop(1, '#141a22'); g.fillStyle = gr; g.fillRect(0, 0, W, H); return;
+      }
+    }
     if (art) { const s = Math.max(W / art.width, H / art.height); g.drawImage(art, (W - art.width * s) / 2, (H - art.height * s) / 2, art.width * s, art.height * s); return; }
     if (cur.place) { drawShopBg(g, W, H); finish(g, W, H); return; }
     drawRestBg(g, W, H); finish(g, W, H);
@@ -834,7 +848,8 @@ const Rest = (() => {
   function drawNpc(t) {
     const g = el.npc.getContext('2d'), n = cur.npc, W = 420, H = 580;
     g.clearRect(0, 0, W, H);
-    const art = img(n.img || R.ART.npc[n.id] || R.ART.npc[n.role]);
+    const nsrc = n.img || R.ART.npc[n.id] || R.ART.npc[n.role], art = img(nsrc);
+    if (!art && nsrc && !imgCache[nsrc].complete) return;   // 그림을 읽는 중: 코드 그림 대신 잠깐 비워 둔다
     if (art) { const s = Math.min(W / art.width, H / art.height); g.drawImage(art, (W - art.width * s) / 2, H - art.height * s, art.width * s, art.height * s); return; }
     const col = cur.col, talking = cur.shown < cur.text.length, bob = Math.sin(t * 1.8) * 3;
     g.save(); g.translate(0, bob);

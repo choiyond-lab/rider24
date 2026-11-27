@@ -98,6 +98,10 @@ const AccUI = (() => {
     g.putImageData(d, 0, 0); return c;
   }
   // 한 사람·한 표정을 한 장으로 합쳐 둔다 (매 프레임 다시 칠하지 않게)
+  function artLoading(L, mood) {
+    const ns = [faceFile(L, mood), outFile(L)].concat(L.sex === 'f' ? [hairFile(L) + '_back', hairFile(L) + '_front'] : [hairFile(L)]);
+    return ns.some(n => pstate(n) === 'wait');
+  }
   function artPerson(L, mood) {
     L._art = L._art || {};
     const key = faceFile(L, mood); if (L._art[key]) return L._art[key];
@@ -160,6 +164,8 @@ const AccUI = (() => {
       if (L.shades) { g.fillStyle = '#111316'; g.fillRect(cx - 62, 150, 52, 22); g.fillRect(cx + 10, 150, 52, 22); g.fillRect(cx - 12, 156, 24, 6); }
       g.restore(); return;
     }
+    // 그림 부품을 아직 읽는 중이면 예전 코드 그림을 잠깐 보여 주지 말고 비워 둔 채 기다린다 (최대 2.5초)
+    if (!A.noArt && artLoading(L, mood)) { L._w0 = L._w0 || performance.now(); if (performance.now() - L._w0 < 2500) return; }
     const layers = [L.outfit.id, L.face.id, L.hair.id].map(art);
     if (layers.every(Boolean)) { for (const im of layers) g.drawImage(im, 0, 0, W, H); return; }
     const bob = Math.sin(t * (mood === 'angry' ? 3.2 : 1.8)) * (mood === 'angry' ? 4 : 3) + (mood === 'hurt' ? Math.sin(t * 7) * 1.2 : 0);
@@ -323,6 +329,9 @@ const AccUI = (() => {
     }
     if (D.weather === 'snow') { g.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 160; i++) { g.beginPath(); g.arc(rnd() * W, rnd() * H, 1 + rnd() * 2.5, 0, 7); g.fill(); } }
   }
+  function paintWait(g) { const gr = g.createLinearGradient(0, 0, 0, 720); gr.addColorStop(0, '#2a3442'); gr.addColorStop(1, '#141a22'); g.fillStyle = gr; g.fillRect(0, 0, 960, 720); }
+  // 사고가 나서 상대가 걸어오는 동안 배경·인물 그림을 미리 읽어 둔다 (game.js 사고 처리 루프에서 부른다)
+  A.prefetch = a => { if (!a || a._pf) return; a._pf = 1; if (!a.look) a.look = makeLook(a); A.preload(a.look); const sev = a.kind === 'ped' ? Math.min(2, sevOf(a)) : sevOf(a); accBgNames(a, sev).forEach(bgLoad); };
   function paintBg(a, sev) {
     const g = el.bg.getContext('2d'), list = accBgNames(a, sev).map(bgLoad);
     // 앞에서부터: 다 읽은 그림이면 그걸로 · 아직 읽는 중이면 다 읽은 뒤 다시 · 없는 그림(읽기 실패)이면 다음 후보
@@ -332,7 +341,10 @@ const AccUI = (() => {
       if (!im.complete) {
         const retry = () => { if (cur && cur.a === a) paintBg(a, sev); };
         im.addEventListener('load', retry, { once: true }); im.addEventListener('error', retry, { once: true });
-        const fb = list.slice(i + 1).find(x => x.complete && x.naturalWidth);   // 기다리는 동안은 다음 후보(승용차)로
+        // 잠깐(2.5초)은 빈 배경으로 기다린다 — 다른 그림(승용차·예전 코드 그림)이 먼저 번쩍 보이지 않게
+        cur.bgT0 = cur.bgT0 || performance.now();
+        if (performance.now() - cur.bgT0 < 2500) { paintWait(g); if (!cur.bgTO) cur.bgTO = setTimeout(retry, 2600); return; }
+        const fb = list.slice(i + 1).find(x => x.complete && x.naturalWidth);   // 너무 오래 걸리면 다음 후보(승용차)로
         if (fb) { drawSceneArt(g, a, fb); return; }
         break;
       }

@@ -96,7 +96,7 @@ async function testApi(req, res) {
 async function assetApi(req, res) {
   if (req.method !== 'POST') return json(res, 405, { error: 'method' });
   const b = JSON.parse(await body(req)), rel = String(b.path || '').replace(/\\/g, '/');
-  if (!/^art\/(npc|bg|acc|icon|_webp\/npc|_webp\/bg|_webp\/icon)\/[\w.-]+\.(png|webp|json)$/.test(rel)) return json(res, 400, { error: 'bad path' });
+  if (!/^art\/(npc|bg|acc|icon|tex|_webp\/npc|_webp\/bg|_webp\/icon|_webp\/tex)\/[\w.-]+\.(png|webp|json)$/.test(rel)) return json(res, 400, { error: 'bad path' });
   const fp = path.join(__dirname, rel); fs.mkdirSync(path.dirname(fp), { recursive: true });
   if (rel.endsWith('.json')) fs.writeFileSync(fp, JSON.stringify(b.data, null, 1), 'utf8');
   if (rel === 'art/acc/layout.json') fs.writeFileSync(fp.replace(/\.json$/, '.js'), "// 자동으로 만든 파일 — art/acc/layout.json 과 같은 값 (파일로 열었을 때(file://) fetch 가 막혀도 조합 위치가 적용되게). 고치려면 조합콘솔에서 저장\n" + 'window.ACC_LAYOUT = ' + JSON.stringify(b.data) + ';\n', 'utf8');   // 파일로 열었을 때용 (acccompose.js)

@@ -25,13 +25,22 @@ const Human = (function () {
   H.PARTS = PARTS;
   H.rgb = hex => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
 
+  // 2026-11-27: 부위 상자를 둥근 상자로 (머리·몸통·팔다리가 둥글게). hi = 주인공·싸움 상대(매끈하게), 아니면 보행자(조금 가볍게)
+  function rb(g, b, c, hi, pid) {
+    const dx = b[3] - b[0], dy = b[4] - b[1], dz = b[5] - b[2], m = Math.min(dx, dy, dz);
+    if (m < 0.03) { g.box(b[0], b[1], b[2], b[3], b[4], b[5], c, { bottom: true }); return; }
+    const head = pid === 'head' && dx > 0.2, hair = c === HAIR;
+    const limb = dx < 0.2 && dz < 0.2 && dy > dx;   // 팔다리: 위아래 끝을 덜 깎아야 관절에서 끊겨 보이지 않는다
+    if (hi) g.rbox(b[0], b[1], b[2], b[3], b[4], b[5], c, { seg: 3, r: head ? 0.75 : hair ? 0.5 : 0.85, b: head ? 0.55 : hair ? 0.35 : limb ? 0.15 : 0.35, bottom: true });
+    else g.rbox(b[0], b[1], b[2], b[3], b[4], b[5], c, { seg: 1, r: head ? 0.75 : 0.85, b: head ? 0.5 : 0, bottom: false });   // 보행자(수백 명): 팔각 기둥, 머리만 둥글게
+  }
   // cols가 있으면 색을 굽고(주인공), 없으면 흰색으로 두고 인스턴스 색으로 칠한다(보행자)
   function partGeo(pt, cols) {
     const g = new World.GB();
     for (const b of pt.boxes) {
       let c = b[6];
       if (!c) c = cols ? cols[pt.tint] : pt.tint === 'skin' ? SKIN : [1, 1, 1];
-      g.box(b[0], b[1], b[2], b[3], b[4], b[5], c, { bottom: true });
+      rb(g, b, c, !!cols, pt.id);
     }
     return g.build();
   }
@@ -148,9 +157,9 @@ const Human = (function () {
     link(root, nodes);
     const h = { root, nodes, pose: {} };
     if (cols.helmet !== undefined) {
-      const hm = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.22, 0.3), new THREE.MeshLambertMaterial({ color: cols.helmet }));
+      const hm = new THREE.Mesh(World.rboxGeo(0.29, 0.22, 0.3, { seg: 4, r: 0.9, b: 0.8 }), new THREE.MeshLambertMaterial({ color: cols.helmet }));
       hm.position.set(0, 0.25, -0.005); nodes[2].add(hm);
-      const vis = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.07, 0.02), new THREE.MeshLambertMaterial({ color: 0x1a2430 }));
+      const vis = new THREE.Mesh(World.rboxGeo(0.25, 0.07, 0.02, { seg: 2, r: 0.9, b: 0.4 }), new THREE.MeshLambertMaterial({ color: 0x1a2430 }));
       vis.position.set(0, 0.19, 0.15); nodes[2].add(vis);
       h.helmet = hm; h.visor = vis;
     }
@@ -163,7 +172,7 @@ const Human = (function () {
     const g = new World.GB(), C = v => H.rgb(v);
     const sh = C(L.shirt != null ? L.shirt : 0x2ac1bc), pa = C(L.pants != null ? L.pants : 0x2a2f3a), shoe = L.shoe != null ? C(L.shoe) : SHOE;
     const armC = L.sleeve === 'long' ? sh : L.sleeve === 'toshi' ? C(L.arm != null ? L.arm : 0xf0f0f0) : SKIN;
-    const B = (b, c) => g.box(b[0], b[1], b[2], b[3], b[4], b[5], c, { bottom: true });
+    const B = (b, c) => rb(g, b, c, true, pt.id);
     if (pt.id === 'uaL' || pt.id === 'uaR') {   // 위팔: 반팔이면 아래쪽은 맨살(또는 토시)
       const b = pt.boxes[0];
       if (L.sleeve === 'long') B(b, sh); else { B([b[0], b[1], b[2], b[3], -0.13, b[5]], armC); B([b[0], -0.13, b[2], b[3], b[4], b[5]], sh); }
@@ -189,7 +198,7 @@ const Human = (function () {
   function helmetGroup(L) {
     const G = new THREE.Group(); if (!L.helmet && !L.glasses) return G;
     const col = L.hcol != null ? L.hcol : 0x1a1a1e, M = new THREE.MeshLambertMaterial({ color: col }), V = new THREE.MeshLambertMaterial({ color: 0x141a22 });
-    const bx = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m || M); o.position.set(x, y, z); G.add(o); return o; };
+    const bx = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(World.rboxGeo(w, h, d, Math.min(w, d) > 0.2 ? { seg: 4, r: 0.92, b: 0.75 } : { seg: 2, r: 0.8, b: 0.4 }), m || M); o.position.set(x, y, z); G.add(o); return o; };
     switch (L.helmet) {
       case 'cap': bx(0.27, 0.11, 0.28, 0, 0.32, -0.005); bx(0.29, 0.02, 0.09, 0, 0.27, 0.15); break;
       case 'half': bx(0.28, 0.1, 0.29, 0, 0.33, -0.01); break;
@@ -230,7 +239,7 @@ const Human = (function () {
     link(root, nodes);
     const pose = {}, col = new THREE.Color();
     // 책가방 (학생만): 몸통 뒤에 붙는 상자
-    const bg = new World.GB(); bg.box(-.17, .06, -.27, .17, .44, -.12, [1, 1, 1], { bottom: true }); bg.box(-.12, .1, -.3, .12, .26, -.26, [.85, .85, .85]);
+    const bg = new World.GB(); bg.rbox(-.17, .06, -.27, .17, .44, -.12, [1, 1, 1], { seg: 1, r: .5, b: .4, bottom: true }); bg.rbox(-.12, .1, -.3, .12, .26, -.25, [.85, .85, .85], { seg: 1, r: .5, b: .4 });
     const bags = new THREE.InstancedMesh(bg.build(), mat, cap);
     bags.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); bags.frustumCulled = false; bags.count = 0; scene.add(bags);
     let n = 0, nb = 0;

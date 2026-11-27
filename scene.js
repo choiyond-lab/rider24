@@ -63,8 +63,8 @@ const SceneUI = (() => {
     el.text.textContent = ''; el.ch.innerHTML = ''; el.next.style.display = 'none';
     const im = load(npcSrc(L.img));
     el.npc.style.display = 'none'; el.emo.style.display = 'none';
-    if (im) { const show = () => { if (cur && cur.lines[cur.li] === L && im.naturalWidth) { el.npc.src = im.src; el.npc.style.display = 'block'; el.emo.style.display = 'none'; } }; if (im.complete) show(); else im.onload = show; }
-    if (!im || !im.complete || !im.naturalWidth) { el.emo.textContent = L.face || (L.who ? [...L.who][0] : ''); el.emo.style.display = L.face ? 'block' : 'none'; }
+    if (im) { const show = () => { if (cur && cur.lines[cur.li] === L && im.naturalWidth) { el.npc.src = im.src; el.npc.style.display = 'block'; el.emo.style.display = 'none'; } }; if (im.complete) show(); else { im.onload = show; im.onerror = () => { if (cur && cur.lines[cur.li] === L) { el.emo.textContent = L.face || (L.who ? [...L.who][0] : ''); el.emo.style.display = L.face ? 'block' : 'none'; } }; } }
+    if (!im || (im.complete && !im.naturalWidth)) { el.emo.textContent = L.face || (L.who ? [...L.who][0] : ''); el.emo.style.display = L.face ? 'block' : 'none'; }
     cur.emoSet = EMO[L.emo] || null; cur.parts = [];
   }
   const fullText = () => (cur.lines[cur.li] || { text: '' }).text;

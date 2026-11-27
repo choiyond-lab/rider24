@@ -89,6 +89,109 @@ const World = (function () {
       if (o.top !== false) this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], 0, 1, 0, dx, dz, tc);
       if (o.bottom) this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], 0, -1, 0, dx, dz, col);
     }
+    /* ----- 매끈한 모양 (2026-11-27 모델링 개선: 차·오토바이·사람) ----- */
+    // 꼭짓점 하나 (법선·색 지정)
+    vtx(x, y, z, nx, ny, nz, col) {
+      this.p.push(x, y, z); this.n.push(nx, ny, nz); this.c.push(col[0], col[1], col[2]); this.u.push(0, 0); this.t.push(this.lev === null ? 0 : 1, this.lev || 0);
+      return this.vc++;
+    }
+    // 삼각형 (a,b,c 꼭짓점 번호) — 바깥쪽 (hx,hy,hz) 에서 볼 때 앞면이 되게 감는다
+    face(a, b, c, hx, hy, hz) {
+      const P = this.p, ax = P[a * 3], ay = P[a * 3 + 1], az = P[a * 3 + 2];
+      const ux = P[b * 3] - ax, uy = P[b * 3 + 1] - ay, uz = P[b * 3 + 2] - az, vx = P[c * 3] - ax, vy = P[c * 3 + 1] - ay, vz = P[c * 3 + 2] - az;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      if (nx * hx + ny * hy + nz * hz < 0) this.idx.push(a, c, b); else this.idx.push(a, b, c);
+    }
+    // 둥근 상자: 위에서 본 단면은 모서리가 둥근 사각형, 위·아래 모서리는 비스듬히 깎는다 (법선이 이어져 둥글게 보인다)
+    //   o.r: 모서리 둥글기 (짧은 쪽 반폭에 대한 비율, 1 = 원기둥), o.b: 위아래 깎기 비율, o.seg: 모서리 하나 조각 수, o.bottom: 밑면, o.top === false: 윗면 없음
+    rbox(x0, y0, z0, x1, y1, z1, col, o) {
+      o = o || {};
+      if (x0 > x1) [x0, x1] = [x1, x0];
+      if (z0 > z1) [z0, z1] = [z1, z0];
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hx = (x1 - x0) / 2, hz = (z1 - z0) / 2, hy = (y1 - y0) / 2;
+      const seg = o.seg || 2, r = Math.min(hx, hz) * (o.r != null ? o.r : 0.55), b = Math.min(Math.min(hx, hz), hy) * (o.b != null ? o.b : 0.5);
+      const tc = o.topCol || col;
+      const ring = (inset, y, ny, cc) => {   // 둘레 꼭짓점
+        const ids = [], rr = Math.max(0, r - inset), ex = Math.max(0, hx - inset - rr), ez = Math.max(0, hz - inset - rr), k = Math.sqrt(1 - ny * ny);
+        for (let q = 0; q < 4; q++) {
+          const sx = q === 0 || q === 3 ? 1 : -1, sz = q < 2 ? 1 : -1;
+          for (let j = 0; j <= seg; j++) {
+            const a = (q + j / seg) * Math.PI / 2, nx = Math.cos(a), nz = Math.sin(a);
+            ids.push(this.vtx(cx + sx * ex + nx * rr, y, cz + sz * ez + nz * rr, nx * k, ny, nz * k, cc));
+          }
+        }
+        return ids;
+      };
+      const band = (A, B) => { const n = A.length, P = this.p; for (let i = 0; i < n; i++) { const j = (i + 1) % n, mx = P[A[i] * 3] + P[A[j] * 3] - 2 * cx, mz = P[A[i] * 3 + 2] + P[A[j] * 3 + 2] - 2 * cz; this.face(A[i], A[j], B[j], mx, 0, mz); this.face(A[i], B[j], B[i], mx, 0, mz); } };
+      const cap = (A, y, ny, cc) => { const m = this.vtx(cx, y, cz, 0, ny, 0, cc); for (let i = 0; i < A.length; i++) this.face(m, A[i], A[(i + 1) % A.length], 0, ny, 0); };
+      if (b > 0.002) {
+        const D = ring(b, y0, -0.7, col), L = ring(0, y0 + b, 0, col), U = ring(0, y1 - b, 0, col), T = ring(b, y1, 0.7, col);
+        band(D, L); band(L, U); band(U, T);
+        if (o.top !== false) cap(ring(b, y1, 1, tc), y1, 1, tc);
+        if (o.bottom) cap(ring(b, y0, -1, col), y0, -1, col);
+      } else {
+        const L = ring(0, y0, 0, col), U = ring(0, y1, 0, col); band(L, U);
+        if (o.top !== false) cap(ring(0, y1, 1, tc), y1, 1, tc);
+        if (o.bottom) cap(ring(0, y0, -1, col), y0, -1, col);
+      }
+    }
+    // 바퀴 (x축이 굴대): 둥근 타이어 + 바깥 옆면 + 휠(림)·허브
+    //   side: +1 바깥이 +x, -1 바깥이 -x, 0 양쪽 다
+    wheel(cx, cy, cz, r, w, seg, tire, rim, side, lite) {   // lite: 차가 수백 대라 어깨·휠 안쪽 단을 뺀 가벼운 바퀴
+      const hw = w / 2, rr = r * 0.64, ch = Math.min(r * 0.14, hw * 0.6), dk = [rim[0] * 0.55, rim[1] * 0.55, rim[2] * 0.55];
+      const ring = (x, rad, nx, nr, cc) => { const ids = []; for (let i = 0; i < seg; i++) { const a = i / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); ids.push(this.vtx(x, cy + c * rad, cz + s * rad, nx, c * nr, s * nr, cc)); } return ids; };
+      const band = (A, B, hx, out) => { const P = this.p; for (let i = 0; i < seg; i++) { const j = (i + 1) % seg, my = (P[A[i] * 3 + 1] + P[A[j] * 3 + 1]) / 2 - cy, mz = (P[A[i] * 3 + 2] + P[A[j] * 3 + 2]) / 2 - cz; this.face(A[i], A[j], B[j], hx, my * out, mz * out); this.face(A[i], B[j], B[i], hx, my * out, mz * out); } };
+      const disc = (A, x, nx, cc) => { const m = this.vtx(x, cy, cz, nx, 0, 0, cc); for (let i = 0; i < seg; i++) this.face(m, A[i], A[(i + 1) % seg], nx, 0, 0); };
+      const L = ring(cx - hw + ch, r, -0.3, 0.95, tire), R = ring(cx + hw - ch, r, 0.3, 0.95, tire);
+      band(L, R, 0, 1);
+      for (const s of side ? [side] : [-1, 1]) {
+        const x = cx + s * hw, E = s < 0 ? L : R;
+        if (lite) {
+          const sw = ring(x, rr, s * 0.8, 0.6, tire), rimO = ring(x, rr, s, 0, rim);
+          band(E, sw, s * 0.5, 1); disc(rimO, x - s * hw * 0.15, s, rim);   // 타이어 옆면 + 접시 모양 휠
+          continue;
+        }
+        const sh = ring(x, r - ch, s * 0.75, 0.66, tire), lip = ring(x, rr * 1.06, s, 0, tire);
+        band(E, sh, s * 0.5, 1); band(sh, lip, s, 0);
+        // 휠: 바깥 테두리에서 가운데로 들어간 접시 + 허브
+        const rimO = ring(x, rr, s, 0, rim), rimI = ring(x - s * hw * 0.3, rr * 0.82, s * 0.8, -0.6, rim), hub = ring(x - s * hw * 0.3, rr * 0.3, s, 0, dk);
+        band(lip, rimO, s, 0); band(rimO, rimI, s, 0); band(rimI, hub, s, 0); disc(hub, x - s * hw * 0.22, s, dk);
+      }
+    }
+    // 옆모습(z,y) 윤곽을 x 방향으로 밀어낸 몸통 — 차체·차창
+    //   prof: [[z, y], ...] 닫힌 볼록 다각형, hw: 반폭(숫자 또는 y → 반폭 함수: 위로 갈수록 좁아지는 차창용)
+    //   o.cols: 변마다 색(없으면 col), o.cap: 옆면 색, o.bev: 옆 모서리 깎는 폭, o.soft: 이 각도(도)보다 덜 꺾이면 법선을 이어 둥글게
+    extX(prof, hw, col, o) {
+      o = o || {};
+      const n = prof.length, HW = typeof hw === 'function' ? hw : () => hw, bev = o.bev || 0, soft = Math.cos((o.soft || 40) * Math.PI / 180);
+      let gz = 0, gy = 0; for (const [z, y] of prof) { gz += z / n; gy += y / n; }
+      const en = prof.map((A, i) => { const B = prof[(i + 1) % n]; let nz = B[1] - A[1], ny = -(B[0] - A[0]); const L = Math.hypot(nz, ny) || 1; nz /= L; ny /= L; if (nz * ((A[0] + B[0]) / 2 - gz) + ny * ((A[1] + B[1]) / 2 - gy) < 0) { nz = -nz; ny = -ny; } return [nz, ny]; });
+      const vn = (i, e) => { const a = en[(i - 1 + n) % n], b = en[i % n]; if (a[0] * b[0] + a[1] * b[1] > soft) { const z = a[0] + b[0], y = a[1] + b[1], L = Math.hypot(z, y) || 1; return [z / L, y / L]; } return en[e]; };
+      const inset = (i, d) => { const a = en[(i - 1 + n) % n], b = en[i], z = a[0] + b[0], y = a[1] + b[1], L = Math.hypot(z, y) || 1; return [prof[i][0] - z / L * d, prof[i][1] - y / L * d]; };
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, c = (o.cols && o.cols[i]) || col, A = prof[i], B = prof[j], na = vn(i, i), nb = vn(j, i), h = en[i];
+        const xa = HW(A[1]) - bev, xb = HW(B[1]) - bev;
+        const a0 = this.vtx(-xa, A[1], A[0], 0, na[1], na[0], c), a1 = this.vtx(xa, A[1], A[0], 0, na[1], na[0], c);
+        const b0 = this.vtx(-xb, B[1], B[0], 0, nb[1], nb[0], c), b1 = this.vtx(xb, B[1], B[0], 0, nb[1], nb[0], c);
+        this.face(a0, a1, b1, 0, h[1], h[0]); this.face(a0, b1, b0, 0, h[1], h[0]);
+        if (bev > 0) {   // 옆 모서리 깎기: 바깥 윤곽(x = 반폭-bev) → 한 단계 안쪽 윤곽(x = 반폭)
+          const IA = inset(i, bev), IB = inset(j, bev), cc = o.cap || col;
+          for (const s of [-1, 1]) {
+            const p = s < 0 ? a0 : a1, q = s < 0 ? b0 : b1, m = 0.7071;
+            const pa = this.vtx(s * xa, A[1], A[0], s * m, na[1] * m, na[0] * m, c), qb = this.vtx(s * xb, B[1], B[0], s * m, nb[1] * m, nb[0] * m, c);
+            const ia = this.vtx(s * HW(A[1]), IA[1], IA[0], s * m, na[1] * m, na[0] * m, o.capEdge ? cc : c), ib = this.vtx(s * HW(B[1]), IB[1], IB[0], s * m, nb[1] * m, nb[0] * m, o.capEdge ? cc : c);
+            this.face(pa, qb, ib, s, h[1] * 0.7, h[0] * 0.7); this.face(pa, ib, ia, s, h[1] * 0.7, h[0] * 0.7);
+          }
+        }
+      }
+      if (o.caps === false) return;
+      const cc = o.cap || col;
+      for (const s of [-1, 1]) {
+        const pts = prof.map((A, i) => (bev > 0 ? inset(i, bev) : A));
+        const m = this.vtx(s * HW(gy), gy, gz, s, 0, 0, cc), ids = pts.map(([z, y]) => this.vtx(s * HW(y), y, z, s, 0, 0, cc));
+        for (let i = 0; i < n; i++) this.face(m, ids[i], ids[(i + 1) % n], s, 0, 0);
+      }
+    }
     // 방향 있는 상자: 중심(cx,cz), 길이 방향 (ux,uz), 반길이 hl, 반폭 hw
     obox(cx, cz, ux, uz, hl, hw, y0, y1, col, o) { this.prism(orect(cx, cz, ux, uz, hl, hw), y0, y1, col, o); }
     flat(x0, z0, x1, z1, y, col) {
@@ -113,6 +216,14 @@ const World = (function () {
     return ccw([[cx - ux * hl - vx * hw, cz - uz * hl - vz * hw], [cx + ux * hl - vx * hw, cz + uz * hl - vz * hw], [cx + ux * hl + vx * hw, cz + uz * hl + vz * hw], [cx - ux * hl + vx * hw, cz - uz * hl + vz * hw]]);
   }
   const ccw = P => (GEO.area(P) < 0 ? P.slice().reverse() : P);
+  // 가운데가 원점인 둥근 상자 도형 (오토바이·헬멧 등 낱개 Mesh 용, 같은 크기는 하나를 같이 쓴다)
+  const rboxCache = new Map();
+  function rboxGeo(w, h, d, o) {
+    const k = [w, h, d, JSON.stringify(o || {})].join(',');
+    let g = rboxCache.get(k);
+    if (!g) { const b = new GB(); b.rbox(-w / 2, -h / 2, -d / 2, w / 2, h / 2, d / 2, [1, 1, 1], Object.assign({ bottom: true }, o)); g = b.build(); rboxCache.set(k, g); }
+    return g;
+  }
   function earcut(P) {
     const idx = P.map((_, i) => i), tris = [];
     const inTri = (p, a, b, c) => {
@@ -137,7 +248,7 @@ const World = (function () {
   }
 
   const W = {
-    SX, SZ, GB, M, RTY, orect, earcut,
+    SX, SZ, GB, M, RTY, orect, earcut, rboxGeo,
     nodes: [], edges: [], buildings: [], gates: [], restaurants: [], customers: [], places: [], bumps: [], stations: [], parks: [],
     complexes: [], slabs: [], solids: [], megas: [], blocks: [],
     mats: {}, facadeMats: [], clip: null, lampMats: [], home: null,
@@ -712,7 +823,7 @@ const World = (function () {
     W.clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1000);
     W.clipPlanes = [W.clip, new THREE.Plane(new THREE.Vector3(1, 0, 0), 0), new THREE.Plane(new THREE.Vector3(1, 0, 0), 0), new THREE.Plane(new THREE.Vector3(1, 0, 0), 0), new THREE.Plane(new THREE.Vector3(1, 0, 0), 0)];
 
-    const slab = new GB(), flat = new GB(), lines = new GB();
+    const slab = new GB(), flat = new GB(), lines = new GB(), doorGB = { glass: new GB(), wood: new GB() };
     const fac = { shop: new GB(), villa: new GB(), apt: new GB(), office: new GB(), house: new GB(), ware: new GB(), brick: new GB() };
     const setLev = v => { flat.lev = v; for (const t in fac) fac[t].lev = v; };
     const STONE = [.56, .54, .5], LEDGE = [.44, .43, .41];
@@ -1028,7 +1139,24 @@ const World = (function () {
       const off = lux ? 1.5 : 1.9;
       return { fx: best.fx, fz: best.fz, nx: best.nx, nz: best.nz, x: best.fx + best.nx * off, z: best.fz + best.nz * off, w: best.L };
     };
-    const putDoor = (d, w, h, col) => { const sv = flat.lev; flat.lev = null; flat.obox(d.fx + d.nx * 0.04, d.fz + d.nz * 0.04, -d.nz, d.nx, w, 0.08, CURB, CURB + h, col); flat.lev = sv; };
+    // 🚪 건물 입구: 문 그림(GPT 텍스처 art/tex/door_*.png — 문틀·문짝·손잡이) 한 장 + 차양 + 앞 계단
+    //   문 앞 보도 높이에 수평으로 세우고 돌 받침(바깥 0.14m)보다 앞(0.17m)에 둔다 — 예전엔 받침 띠가 문 아래를 가렸다
+    //   문이 3천 개가 넘어서 입체 부품은 차양·계단 둘만 (문 하나에 삼각형 22개)
+    //   hw = 문(틀 포함) 폭의 절반, H = 문 높이, style = 'glass'(상가·사무실) | 'wood'(주택·빌라)
+    const putDoor = (d, hw, H, style) => {
+      const lev = Terrain.h(d.fx + d.nx * 0.8, d.fz + d.nz * 0.8), sv = flat.lev; flat.lev = lev;
+      const ux = -d.nz, uz = d.nx, nx = d.nx, nz = d.nz, glass = style === 'glass';
+      const at = (u, n) => [d.fx + ux * u + nx * n, d.fz + uz * u + nz * n];
+      const box = (u, n, hl, hn, y0, y1, col, o) => { const [x, z] = at(u, n); flat.obox(x, z, ux, uz, hl, hn, y0, y1, col, o); };
+      const y0 = CURB + 0.14, top = y0 + H;
+      box(0, 0.67, hw + 0.3, 0.5, CURB - 1.2, y0, [.6, .58, .55], { topCol: [.7, .68, .64] });   // 앞 계단 (아래는 땅속까지 — 비탈에서도 안 뜬다)
+      box(0, 0.67, hw + 0.25, 0.55, top + 0.12, top + 0.24, glass ? [.26, .28, .31] : [.5, .3, .22], { topCol: glass ? [.36, .38, .41] : [.58, .36, .26] });   // 차양
+      // 문 그림: 밖에서 볼 때 왼쪽이 그림 왼쪽
+      const g = doorGB[style]; g.lev = lev;
+      const [lx, lz] = at(hw, 0.17), [rx, rz] = at(-hw, 0.17);
+      g.quad([lx, y0, lz], [rx, y0, rz], [rx, top, rz], [lx, top, lz], nx, 0, nz, 1, 1, [1, 1, 1]);
+      flat.lev = sv;
+    };
     const NAMES = {
       villa: ['행복', '무지개', '한솔', '은하', '장미', '대성', '우정', '샛별', '청솔', '그린', '버들', '달빛'],
       office: ['삼정', '대흥', '코리아', '중앙', '태평', '서광', '은하', '한빛', '아이티', '레이크'],
@@ -1055,7 +1183,9 @@ const World = (function () {
       }
       setLev(null);
       const door = doorFor(P, type, lux);
-      putDoor(door, Math.min(2, door.w * 0.25), b0.special ? 3.2 : 2.3, [.16, .13, .11]);
+      const home = type === 'house' || type === 'villa';   // 문 그림 비율(2:3)에 맞춘 크기
+      const dhw = home ? 0.72 : b0.special ? 1.1 : Math.max(0.8, Math.min(0.95, door.w * 0.2));   // 간판(4.4m 높이)에 안 닿게
+      putDoor(door, dhw, home ? 2.4 : Math.min(2.9, dhw * 3), home ? 'wood' : 'glass');
       const B = Object.assign({ id: bid++, type, use: b0.use, base, poly: P, h, floors, door, faceW: door.w, special: null, rest: null, name: b0.name || '', maxT: 'C' }, bbox(P));
       const ne = W.nearestEdge(door.x, door.z, 40); B.edge = ne ? ne.e : null; B.maxT = ne ? ne.e.t : 'C'; door.edge = B.edge;
       if (lux) { B.lux = true; B.cplxName = b0.cplx; }
@@ -1260,7 +1390,7 @@ const World = (function () {
         const s = slots[Math.floor((q + 0.5) * slots.length / want)];
         const d = { fx: s.fx, fz: s.fz, nx: s.nx, nz: s.nz, x: s.fx + s.nx * 1.9, z: s.fz + s.nz * 1.9 };
         const une = W.nearestEdge(d.x, d.z, 30); d.edge = une ? une.e : B.edge;
-        putDoor(d, 1.1, 3.2, [.12, .16, .2]);
+        putDoor(d, 0.97, 2.9, 'glass');
         const U = { id: bid++, type: 'shop', unit: true, mega: B, base: B.base, h: 4, floors: 1, door: d, faceW: 8, special: null, rest: null, name: '상가', maxT: B.maxT, x0: d.fx - 4, x1: d.fx + 4, z0: d.fz - 4, z1: d.fz + 4 };
         W.buildings.push(U); B.units.push(U);
       }
@@ -2183,6 +2313,13 @@ const World = (function () {
       const m = new THREE.MeshLambertMaterial({ map: tex.map, vertexColors: true, emissive: 0xffffff, emissiveMap: tex.emissiveMap, emissiveIntensity: 0, clippingPlanes: W.clipPlanes, clipIntersection: true, side: THREE.DoubleSide });
       W.facadeMats.push(m);
       scene.add(new THREE.Mesh(fac[t].build(), m));
+    }
+    // 🚪 문 그림 (읽기 전엔 회색 판, 다 읽으면 그림)
+    for (const k in doorGB) {
+      const m = new THREE.MeshLambertMaterial({ color: k === 'glass' ? 0x4a5866 : 0x6a4a32, clippingPlanes: W.clipPlanes, clipIntersection: true, side: THREE.DoubleSide });
+      new THREE.TextureLoader().load('art/tex/door_' + k + '.' + (window.ART_EXT || 'png'), t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m.map = t; m.color.set(0xffffff); m.needsUpdate = true; });
+      W.mats['door_' + k] = m;
+      scene.add(new THREE.Mesh(doorGB[k].build(), m));
     }
     // 옥상 덮개 (도보 시점에서 잘린 높이에 덮는 판)
     {
