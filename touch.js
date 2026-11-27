@@ -125,10 +125,15 @@
     if (m === 'photo') return [['찰칵', '📸', 'k:Space', 'huge']];
     return [];
   }
+  // 🛵 거리(play)에서는 자리를 따로 정한다 (2026-11-27 사용자가 직접 옮겨 본 배치)
+  //   오른쪽 줄: 큰 버튼(맨 아래) · a(그 위) · b(그 위) / c = b 왼쪽 / t = 맨 위 메뉴 왼쪽 / d = 폰 왼쪽 아래 / 콜 수락·거절 = d 위
+  const FREE = { '니트로': 'a', '점프': 'a', '내리기': 'b', '타기': 'b', '이용': 'c', '경적': 't', '가드': 't', '목적지': 'd', '달리기': 'd' };
+  const freeP = b => (b[3] === 'big' || b[3] === 'ok' || b[3] === 'no' ? b[3] : FREE[b[0]] || 'c');
   let sig = '';
   function render() {
-    const B = buttons(), s = B.map(b => b.join('|')).join(',');
-    if (s === sig) return; sig = s;
+    const free = G().mode === 'play';
+    const B = buttons(), s = free + ':' + B.map(b => b.join('|')).join(',');
+    if (s === sig) { placeTop(); return; } sig = s;
     // 오른쪽 위 작은 글자 = PC 키 (튜토리얼·안내문의 [F]·[E] 와 짝 맞추기)
     const keyName = a => { const c = a.split(':')[1]; return /^Key/.test(c) ? c.slice(3) : c === 'Space' ? '␣' : /^Shift/.test(c) ? '⇧' : ''; };
     // 자리 고정 (3×3): 큰 버튼은 늘 오른쪽 아래, 콜 수락·거절은 맨 윗줄 — 콜이 떠도 다른 버튼이 움직이지 않는다
@@ -136,8 +141,15 @@
     const SLOT = ['2/2', '3/2', '2/1', '3/1', '1/1'];
     let si = 0;
     const area = b => b[3] === 'big' ? 'grid-area: 2 / 3 / 4 / 4' : b[3] === 'ok' ? 'grid-area: 1 / 3' : b[3] === 'no' ? 'grid-area: 1 / 2' : b[3] === 'huge' ? '' : `grid-area: ${SLOT[si++] || 'auto'}`;
-    btnBox.innerHTML = B.map((b, i) => `<button class="tb ${b[3] || ''}" style="${area(b)}" data-i="${i}" data-a="${b[2]}"><span>${b[1]}</span><small>${b[0]}</small>${keyName(b[2]) && b[3] !== 'huge' ? `<em>${keyName(b[2])}</em>` : ''}</button>`).join('');
-    btnBox.className = 'n' + B.length;
+    btnBox.innerHTML = B.map((b, i) => `<button class="tb ${b[3] || ''}" ${free ? `data-p="${freeP(b)}"` : `style="${area(b)}"`} data-i="${i}" data-a="${b[2]}"><span>${b[1]}</span><small>${b[0]}</small>${keyName(b[2]) && b[3] !== 'huge' ? `<em>${keyName(b[2])}</em>` : ''}</button>`).join('');
+    btnBox.className = 'n' + B.length + (free ? ' free' : '');
+    placeTop();
+  }
+  // 맨 위 버튼(경적·가드)은 ☰ 메뉴 바로 왼쪽에
+  function placeTop() {
+    const t = btnBox.querySelector('[data-p="t"]'); if (!t) return;
+    const r = $('tcTop').getBoundingClientRect();
+    t.style.right = Math.max(146, r.width ? Math.round(window.innerWidth - r.left + 8) : 0) + 'px';
   }
   function act(a, down) {
     const [k, v] = a.split(':');

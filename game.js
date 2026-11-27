@@ -2583,6 +2583,8 @@ const Game = (function () {
     UI.update(dt);
     if (UI.set.mirrors && P.onBike && dash.visible && G.mode !== 'title' && G.mode !== 'map') renderMirrors();
     if (G.mode === 'home') { renderer.render(Home.scene, Home.cam); return; }   // 집 안 (home.js 의 따로 된 장면)
+    // 지도·메뉴·가게 화면이 3D 를 거의 덮고 있으면 뒤 배경은 1초에 8번만 다시 그린다 (발열·배터리)
+    if ((G.mode === 'map' || G.mode === 'rest') && !G.debugCam) { if ((G.bgT = (G.bgT || 0) + dt) < 0.125) return; G.bgT = 0; }
     // 개발용: G.debugCam = [x, y, z, 보는x, 보는y, 보는z] 이면 그 자리에서 본다
     if (G.debugCam) {
       const d = G.debugCam; if (!G._dc) G._dc = new THREE.PerspectiveCamera(55, camera.aspect, 0.5, 4000);
@@ -2604,6 +2606,9 @@ const Game = (function () {
   let shown = false;
   function frame(ts) {
     requestAnimationFrame(frame);
+    // 🔥 프레임 제한 (설정 '화면 갱신'): 120Hz 휴대폰이 1초에 120번 그리면 금방 뜨거워진다 — 기본은 휴대폰 30·PC 제한 없음
+    const cap = +UI.set.fps || 0;
+    if (cap && last && ts - last < 1000 / cap - 3) return;
     const dt = Math.min(0.05, Math.max(0.001, (ts - last) / 1000)); last = ts;
     tick(dt);
     if (!shown) { shown = true; if (window.Loading) window.Loading.done(); }   // 첫 화면을 그린 뒤 로딩 화면을 걷는다

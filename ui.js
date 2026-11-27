@@ -10,7 +10,7 @@ const UI = (function () {
   // 설정 (이 브라우저에 저장)
   const SET_KEY = 'rider24_settings_v1';
   // 📱 휴대폰(window.TOUCH, index.html 에서 판정)은 처음부터 그래픽 낮음·사이드미러 끔 (버벅임 방지)
-  const DEF_SET = { sound: true, vol: 70, quality: window.TOUCH ? 'low' : 'mid', mirrors: !window.TOUCH, fov: 74, navNorth: false, keys: true, notif: 15 };
+  const DEF_SET = { sound: true, vol: 70, quality: window.TOUCH ? 'low' : 'mid', mirrors: !window.TOUCH, fps: window.TOUCH ? 30 : 0, fov: 74, navNorth: false, keys: true, notif: 15 };
   U.set = Object.assign({}, DEF_SET);
   try { Object.assign(U.set, JSON.parse(localStorage.getItem(SET_KEY)) || {}); } catch (e) { /* 저장된 설정 없음 */ }
   // 지도 표시 필터 (켜고 끄기, 설정과 함께 저장)
@@ -1369,6 +1369,7 @@ const UI = (function () {
       <div class="setrow"><div class="nm">음량</div><div class="ds" id="setVolT">${s.vol}%</div><div class="ctl"><input type="range" min="0" max="100" step="5" value="${s.vol}" data-range="vol"></div></div>
       <h2>🖥 화면</h2>
       <div class="setrow"><div class="nm">그래픽 품질</div><div class="ds">낮추면 버벅임이 줄어듭니다</div><div class="ctl">${seg('quality', [['low', '낮음'], ['mid', '보통'], ['high', '높음']])}</div></div>
+      <div class="setrow"><div class="nm">화면 갱신 (초당)</div><div class="ds">낮추면 휴대폰 발열·배터리 소모가 크게 줄어듭니다</div><div class="ctl">${seg('fps', [[30, '30 절전'], [60, '60'], [0, '제한 없음']])}</div></div>
       <div class="setrow"><div class="nm">사이드미러 반사</div><div class="ds">끄면 미러에 아무것도 비치지 않고 성능이 좋아집니다</div><div class="ctl">${seg('mirrors', [[true, '켜기'], [false, '끄기']])}</div></div>
       <div class="setrow"><div class="nm">1인칭 시야각</div><div class="ds" id="setFovT">${s.fov}°</div><div class="ctl"><input type="range" min="60" max="95" step="1" value="${s.fov}" data-range="fov"></div></div>
       <div class="setrow"><div class="nm">조작키 안내</div><div class="ds">화면 왼쪽 아래 키 안내</div><div class="ctl">${seg('keys', [[true, '표시'], [false, '숨김']])}</div></div>

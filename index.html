@@ -14,7 +14,7 @@
 </script>
 <title>라이더 24시</title>
 <style>
-  :root { --bg: rgba(14,18,24,.82); --line: rgba(255,255,255,.14); --txt: #eef2f6; --dim: #9aa6b2; --acc: #2ac1bc; --warn: #ffb03a; --bad: #ff5a4a; --good: #6ad98a; --gold: #ffd24a; --phs: 1; }
+  :root { --bg: rgba(14,18,24,.82); --line: rgba(255,255,255,.14); --txt: #eef2f6; --dim: #9aa6b2; --acc: #2ac1bc; --warn: #ffb03a; --bad: #ff5a4a; --good: #6ad98a; --gold: #ffd24a; --phs: 1; --phk: 1; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #000; color: var(--txt); font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; user-select: none; }
   #c3d { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
@@ -279,7 +279,7 @@
 
   /* ---------- 거치대 폰: 운전자 시점이라 위쪽이 좁게 기울어 보인다 ---------- */
   #phone { position: absolute; left: 63%; bottom: 0; width: 260px; height: 420px; transform-origin: 50% 100%;
-    transform: translateX(-50%) perspective(760px) rotateX(20deg) rotateZ(-3deg) scale(var(--phs));
+    transform: translateX(-50%) perspective(760px) rotateX(20deg) rotateZ(-3deg) scale(calc(var(--phs) * var(--phk)));
     background: #0b0d10; border-radius: 26px; border: 3px solid #2a2e35; padding: 9px 8px 20px; box-shadow: 0 -6px 30px rgba(0,0,0,.55); pointer-events: auto; transition: left .25s, transform .25s; }
   #phone.foot { left: calc(100% - 130px); transform: translateX(-50%) scale(calc(var(--phs) * .85)); }
   #phone::before { content: ''; position: absolute; left: 50%; top: 3px; width: 54px; height: 5px; margin-left: -27px; border-radius: 3px; background: #1d2026; }
@@ -602,6 +602,26 @@
   @media (max-height: 500px) { body.inhome #top, body.inhome #quest { display: none; } }
   #tcBtns .tb em { position: absolute; right: 4px; top: 3px; font-style: normal; font-size: 9px; font-weight: 900; color: #04201f; background: rgba(232,238,244,.85); border-radius: 4px; padding: 0 3px; line-height: 13px; }
   #tcBtns .tb { position: relative; }
+  /* 🛵 거리에서는 버튼을 화면 곳곳에 (touch.js FREE, 2026-11-27 사용자 배치) — 버튼 사이 빈 곳은 시점 돌리기로 그대로 통과 */
+  #tc.on #tcBtns.free { display: block; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
+  #tcBtns.free .tb { --R: calc(10px + env(safe-area-inset-right)); --D: calc(var(--R) + 76px + 208px * var(--phs)); position: absolute; width: 60px; height: 60px; pointer-events: auto; }
+  #tcBtns.free .tb[data-p="big"] { right: var(--R); bottom: 12px; height: 128px; }
+  #tcBtns.free .tb[data-p="a"] { right: var(--R); bottom: 148px; }
+  #tcBtns.free .tb[data-p="b"] { right: var(--R); bottom: 216px; }
+  #tcBtns.free .tb[data-p="c"] { right: calc(var(--R) + 68px); bottom: 216px; }
+  #tcBtns.free .tb[data-p="t"] { right: 146px; top: 8px; }
+  #tcBtns.free .tb[data-p="d"] { right: var(--D); bottom: 12px; }
+  #tcBtns.free .tb[data-p="ok"] { right: var(--D); bottom: 80px; }
+  #tcBtns.free .tb[data-p="no"] { right: var(--D); bottom: 148px; }
+  /* 📱 폰(내비)은 80% 크기로 오른쪽 브레이크 옆에 */
+  html.touch { --phk: .8; }
+  html.touch #phone, html.touch #phone.foot { left: calc(100% - 78px - env(safe-area-inset-right) - 130px * var(--phs) * var(--phk)); }
+  html.touch #phone.foot { transform: translateX(-50%) scale(calc(var(--phs) * var(--phk))); }
+  /* 📱 왼쪽 위 정보(상태·날짜·돈·튜토리얼·안내)도 80% */
+  @media (max-height: 500px) {
+    html.touch #status, html.touch #top, html.touch #quest, html.touch #hint { zoom: .53; }
+    html.touch #top { max-width: 70vw; }
+  }
 </style>
 </head>
 <body>
@@ -737,7 +757,7 @@
     ["fx.js?v=152", '게임 불러오는 중…', 0.44],
     ["traffic.js?v=158", '게임 불러오는 중…', 0.46],
     ["nav.js?v=152", '게임 불러오는 중…', 0.48],
-    ["ui.js?v=167", '게임 불러오는 중…', 0.5],
+    ["ui.js?v=168", '게임 불러오는 중…', 0.5],
     ["rest.js?v=167", '게임 불러오는 중…', 0.51],
     ["sky.js?v=152", '게임 불러오는 중…', 0.515],
     ["home.js?v=153", '게임 불러오는 중…', 0.518],
@@ -752,8 +772,8 @@
     ["acccompose.js?v=4", '게임 불러오는 중…', 0.5255],
     ["acc.js?v=15", '게임 불러오는 중…', 0.526],
     ["scene.js?v=3", '게임 불러오는 중…', 0.527],
-    ["game.js?v=170", '게임 불러오는 중…', 0.52],
-    ["touch.js?v=1", '게임 불러오는 중…', 0.53],
+    ["game.js?v=171", '게임 불러오는 중…', 0.52],
+    ["touch.js?v=2", '게임 불러오는 중…', 0.53],
   ];
   const load = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src + ' 를 불러오지 못함')); document.body.appendChild(s); });
   (async () => {
