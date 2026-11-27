@@ -9,7 +9,8 @@ const UI = (function () {
   const SX = World.SX, SZ = World.SZ, NS = 1.6;   // 내비용 바탕 지도: 1m = 1.6px
   // 설정 (이 브라우저에 저장)
   const SET_KEY = 'rider24_settings_v1';
-  const DEF_SET = { sound: true, vol: 70, quality: 'mid', mirrors: true, fov: 74, navNorth: false, keys: true, notif: 15 };
+  // 📱 휴대폰(window.TOUCH, index.html 에서 판정)은 처음부터 그래픽 낮음·사이드미러 끔 (버벅임 방지)
+  const DEF_SET = { sound: true, vol: 70, quality: window.TOUCH ? 'low' : 'mid', mirrors: !window.TOUCH, fov: 74, navNorth: false, keys: true, notif: 15 };
   U.set = Object.assign({}, DEF_SET);
   try { Object.assign(U.set, JSON.parse(localStorage.getItem(SET_KEY)) || {}); } catch (e) { /* 저장된 설정 없음 */ }
   // 지도 표시 필터 (켜고 끄기, 설정과 함께 저장)
@@ -619,7 +620,7 @@ const UI = (function () {
         <span class="tm">${late ? `${Math.ceil(-left)}분 지연` : `${Math.floor(left)}분 남음`}</span></div></div>`;
     } else if (G.wps.length && rt) {
       const last = G.wps[G.wps.length - 1];
-      tg = `<div class="tg wp"><div class="tt">📍 내 목적지 · ${last.name}</div><div class="ts">${G.wps.length > 1 ? `경유 ${G.wps.length - 1}곳 거쳐서` : '지도에서 우클릭으로 등록'}<span class="tm">${disp(rt.dist)}</span></div></div>`;
+      tg = `<div class="tg wp"><div class="tt">📍 내 목적지 · ${last.name}</div><div class="ts">${G.wps.length > 1 ? `경유 ${G.wps.length - 1}곳 거쳐서` : (window.TOUCH ? '지도를 꾹 눌러 등록' : '지도에서 우클릭으로 등록')}<span class="tm">${disp(rt.dist)}</span></div></div>`;
     } else tg = `<div class="tg idle">진행 중인 배달 없음 · 배달통 ${Game.stats().bag}칸</div>`;
     if (el.phTarget._t !== tg) { el.phTarget.innerHTML = tg; el.phTarget._t = tg; }
     // 페이지 전환
@@ -785,8 +786,9 @@ const UI = (function () {
   }
   U.bagTick = dt => { if (mapOpen && menuPage === 'bag') drawBagPreview(dt); };
   function openMap() {
-    const availW = window.innerWidth - 80 - 330 - 52, availH = window.innerHeight - 40;
-    bigS = Math.max(0.35, Math.min(availW / SX, availH / SZ));
+    const small = window.innerHeight <= 500;   // 📱 휴대폰 가로 화면: 메뉴·주문 목록을 좁힌 만큼 지도를 맞춘다 (index.html @media max-height 500px)
+    const availW = window.innerWidth - (small ? 58 + 250 + 26 : 80 + 330 + 52), availH = window.innerHeight - (small ? 12 : 40);
+    bigS = Math.max(small ? 0.1 : 0.35, Math.min(availW / SX, availH / SZ));
     const cv = el.bigCv; cv.width = Math.floor(SX * bigS); cv.height = Math.floor(SZ * bigS);
     zoom = 1.7; vx = Game.P.x * curS() - cv.width / 2; vy = Game.P.z * curS() - cv.height / 2; clampView();
     if (focusId != null && !findOrder(focusId)) focusId = null;
@@ -872,9 +874,9 @@ const UI = (function () {
     if (G.wps.length) {
       wp = G.wps.map((w, i) => `<div class="wpi"><span class="no">${i === G.wps.length - 1 && !Game.navTarget() ? '🏁' : i + 1}</span>${w.name}<button data-map="del" data-id="${w.id}" title="삭제">✕</button></div>`).join('');
       wp += `<button class="btn sm warn" data-map="clear" style="width:100%;margin-top:6px">목적지 모두 삭제 <kbd>C</kbd></button>`;
-    } else wp = '<div class="wpi" style="color:#6a7684">아직 없음 — 지도를 우클릭하세요</div>';
+    } else wp = `<div class="wpi" style="color:#6a7684">아직 없음 — 지도를 ${window.TOUCH ? '꾹 누르세요' : '우클릭하세요'}</div>`;
     el.wpBox.innerHTML = `<div class="wpbox"><b>📍 내 목적지·경유지 ${G.wps.length ? `(${G.wps.length})` : ''}</b>${wp}
-      <p>지도 <b>우클릭</b>: 추가 · 등록된 곳 우클릭: 삭제 · 여러 곳 = 순서대로 경유${Game.navTarget() ? ' 후 배달지로' : ''}<br>휠: 확대 · 드래그: 이동 · 클릭: 시설·주문 정보</p></div>`;
+      ${window.TOUCH ? `<p>지도 <b>꾹 누르기</b>: 추가 · 등록된 곳 꾹: 삭제 · 여러 곳 = 순서대로 경유${Game.navTarget() ? ' 후 배달지로' : ''}<br>두 손가락: 확대 · 끌기: 이동 · 톡: 시설·주문 정보</p>` : `<p>지도 <b>우클릭</b>: 추가 · 등록된 곳 우클릭: 삭제 · 여러 곳 = 순서대로 경유${Game.navTarget() ? ' 후 배달지로' : ''}<br>휠: 확대 · 드래그: 이동 · 클릭: 시설·주문 정보</p>`}</div>`;
   }
 
   /* ----- 지도 입력 ----- */
@@ -929,6 +931,50 @@ const UI = (function () {
       U.mapChanged();
     });
     cv.style.cursor = 'grab';
+    // 📱 터치: 한 손가락 끌기 = 이동 · 톡 = 클릭 · 꾹(0.55초) = 경유지 찍기/지우기 · 두 손가락 = 확대/축소
+    let tp = null;
+    const tXY = t => canvasXY({ clientX: t.clientX, clientY: t.clientY });
+    cv.addEventListener('touchstart', e => {
+      if (Game.G.mode !== 'map') return;
+      e.preventDefault();
+      const T = e.touches;
+      if (tp && tp.lp) clearTimeout(tp.lp);
+      if (T.length >= 2) {
+        const [ax, ay] = tXY(T[0]), [bx, by] = tXY(T[1]);
+        tp = { pinch: true, d: Math.hypot(ax - bx, ay - by), z: zoom, moved: true };
+        return;
+      }
+      const t = T[0], [cx, cy] = tXY(t);
+      tp = { x: t.clientX, y: t.clientY, vx, vy, cx, cy, moved: false, long: false };
+      tp.lp = setTimeout(() => {   // 꾹 누르기 = 우클릭(경유지)
+        if (!tp || tp.moved) return;
+        tp.long = true;
+        cv.dispatchEvent(new MouseEvent('contextmenu', { clientX: t.clientX, clientY: t.clientY, bubbles: true, cancelable: true }));
+        try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(25); } catch (er) { /* 진동 없음 */ }
+      }, 550);
+    }, { passive: false });
+    cv.addEventListener('touchmove', e => {
+      if (!tp || Game.G.mode !== 'map') return;
+      e.preventDefault();
+      const T = e.touches;
+      if (tp.pinch && T.length >= 2) {
+        const [ax, ay] = tXY(T[0]), [bx, by] = tXY(T[1]);
+        setZoom(tp.z * Math.hypot(ax - bx, ay - by) / Math.max(10, tp.d), (ax + bx) / 2, (ay + by) / 2);
+        return;
+      }
+      if (tp.pinch) return;
+      const t = T[0], dx = t.clientX - tp.x, dy = t.clientY - tp.y;
+      const r = cv.getBoundingClientRect(), k = cv.width / r.width;
+      if (Math.abs(dx) + Math.abs(dy) > 8) { tp.moved = true; el.mapTip.style.display = 'none'; }
+      if (tp.moved) { vx = tp.vx - dx * k; vy = tp.vy - dy * k; clampView(); }
+    }, { passive: false });
+    cv.addEventListener('touchend', e => {
+      if (!tp) return;
+      e.preventDefault();
+      clearTimeout(tp.lp);
+      if (!tp.moved && !tp.long && !tp.pinch) mapClick(tp.cx, tp.cy);
+      if (e.touches.length === 0) tp = null;
+    }, { passive: false });
     el.ordList.addEventListener('mouseover', e => { const c = e.target.closest('[data-oid]'); hoverId = c ? +c.dataset.oid : null; });
     el.ordList.addEventListener('mouseleave', () => { hoverId = null; });
   }
@@ -989,7 +1035,7 @@ const UI = (function () {
       if (d < 16 && d < bd) { bd = d; best = t; }
     }
     if (!best) { el.mapTip.style.display = 'none'; return; }
-    el.mapTip.innerHTML = best.html + '<div class="k">우클릭: 여기로 내비 안내</div>';
+    el.mapTip.innerHTML = best.html + (window.TOUCH ? '<div class="k">꾹 누르기: 여기로 내비 안내</div>' : '<div class="k">우클릭: 여기로 내비 안내</div>');
     el.mapTip.style.display = 'block';
     const W = el.bigCv.width, H = el.bigCv.height, tw = el.mapTip.offsetWidth, th = el.mapTip.offsetHeight;
     el.mapTip.style.left = clamp(cx + 14, 4, W - tw - 4) + 'px'; el.mapTip.style.top = clamp(cy - th - 10, 4, H - th - 4) + 'px';
@@ -1197,7 +1243,7 @@ const UI = (function () {
     g.restore();
     bigTag(g, px, py - 6, '📍 내 위치', '#2ac1bc', '#04201f');
     g.setTransform(1, 0, 0, 1, 0, 0);
-    const zt = `🔍 ×${zoom.toFixed(1)} · 휠: 확대/축소 · 드래그: 이동 · 클릭: 정보`;
+    const zt = `🔍 ×${zoom.toFixed(1)} · ${window.TOUCH ? "두 손가락: 확대 · 끌기: 이동 · 톡: 정보" : "휠: 확대/축소 · 드래그: 이동 · 클릭: 정보"}`;
     if (el.bigZoom._t !== zt) { el.bigZoom.textContent = zt; el.bigZoom._t = zt; }
   }
 

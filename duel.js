@@ -428,10 +428,11 @@ const Duel = (() => {
   function buildHud() {
     if (!hud) { hud = document.createElement('div'); hud.id = 'duelHud'; document.body.appendChild(hud); }
     hud.style.display = 'block';
-    const sk = SKILLS.map(k => `<span class="${U.has(k.id) || st.practice ? 'on' : ''}">${k.cmd} <b>${k.name}</b>${U.has(k.id) ? '' : st.practice ? ' (연습)' : ' 🔒'}</span>`).join('');
+    const cmd = c => window.TOUCH ? c.replace(/좌클릭/g, '👊약공').replace(/우클릭/g, '🦵강공') : c;   // 📱 터치: 버튼 이름으로 (touch.js)
+    const sk = SKILLS.map(k => `<span class="${U.has(k.id) || st.practice ? 'on' : ''}">${cmd(k.cmd)} <b>${k.name}</b>${U.has(k.id) ? '' : st.practice ? ' (연습)' : ' 🔒'}</span>`).join('');
     hud.innerHTML = `<div class="dtop"><div class="dside me"><div class="nm">${st.me.name}</div><div class="bar"><i id="dHp0"></i><u id="dHpD0"></u></div></div><div class="dtime" id="dTime">60</div><div class="dside op"><div class="nm">${st.T.av} ${st.op.name} <small>${st.T.kind}</small></div><div class="bar"><i id="dHp1"></i><u id="dHpD1"></u></div></div></div>
       <div class="dmsg" id="dMsg"></div>
-      <div class="dkeys"><span><kbd>A</kbd><kbd>D</kbd> 이동 · <kbd>W</kbd> 점프 · <kbd>S</kbd> 앉기 · <kbd>Space</kbd> 가드 (맞기 직전 = 패링) · <kbd>Q</kbd> 도발 · 🖱 좌 약공격 · 우 강공격</span><span class="sk">${sk}</span></div>`;
+      <div class="dkeys"><span>${window.TOUCH ? '🕹 조이스틱 ←→ 이동 · ↑ 점프 · ↓ 앉기 · 🛡 가드 (맞기 직전 = 패링) · 😤 도발 · 👊 약공 · 🦵 강공' : '<kbd>A</kbd><kbd>D</kbd> 이동 · <kbd>W</kbd> 점프 · <kbd>S</kbd> 앉기 · <kbd>Space</kbd> 가드 (맞기 직전 = 패링) · <kbd>Q</kbd> 도발 · 🖱 좌 약공격 · 우 강공격'}</span><span class="sk">${sk}</span></div>`;
     st.dmgShow = [st.me.hp, st.op.hp];
   }
   function drawHud() {

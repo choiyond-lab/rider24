@@ -436,7 +436,7 @@ const Home = (() => {
     Game.G.mode = 'home'; Game.G.keys = {};
     document.body.classList.add('inhome'); el.hud.style.display = 'block'; el.top.innerHTML = `🏠 ${H.title(id)}`;
     UI.fade(); Fx.sfx('ok');
-    if (!st.seen) { st.seen = true; toast('🏠 우리집이다. 가구 앞에서 <kbd>E</kbd>로 사용 · 마우스로 둘러보기 · 휠로 확대/축소'); }
+    if (!st.seen) { st.seen = true; toast(window.TOUCH ? '🏠 우리집이다. 가구 앞에서 ✋사용 · 화면을 끌어 둘러보기 · 두 손가락으로 확대/축소' : '🏠 우리집이다. 가구 앞에서 [E] 로 사용 · 마우스로 둘러보기 · 휠로 확대/축소'); }
     Game.save && Game.save();
   };
   H.exit = function (silent) {

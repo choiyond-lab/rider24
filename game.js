@@ -94,7 +94,7 @@ const Game = (function () {
   async function init() {
     await loadStep('도시 짓는 중… (건물·도로·신호등·나무)', 0.56);
     const canvas = document.getElementById('c3d');
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: !window.TOUCH, powerPreference: 'high-performance' });   // 📱 휴대폰은 계단 현상 다듬기(안티에일리어싱) 끔 — 화면이 작아 티가 덜 나고 훨씬 가볍다
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.localClippingEnabled = true;
     scene = new THREE.Scene();
@@ -715,7 +715,8 @@ const Game = (function () {
     const st = stats(), K = G.keys, wx = WEATHER[D.weather];
     if (P.fallT > 0) { P.fallT -= dt; P.v = P.vx = P.vz = 0; return; }
     let thr = K.KeyW || K.ArrowUp, brk = K.KeyS || K.ArrowDown, hard = K.Space;
-    const steerIn = ((K.KeyA || K.ArrowLeft) ? 1 : 0) - ((K.KeyD || K.ArrowRight) ? 1 : 0);
+    let steerIn = ((K.KeyA || K.ArrowLeft) ? 1 : 0) - ((K.KeyD || K.ArrowRight) ? 1 : 0);
+    if (G.stick && G.stick.on && Math.abs(G.stick.x) > 0.12) steerIn = -clamp((Math.abs(G.stick.x) - 0.12) / 0.7, 0, 1) * Math.sign(G.stick.x);   // 📱 터치 조이스틱: 기울인 만큼 조향 (touch.js)
     if (P.stallT > 0) { P.stallT -= dt; thr = false; }
     if (P.nitroT > 0) P.nitroT -= dt; if (P.nitroCd > 0) P.nitroCd -= dt;
     const wet = D.weather === 'rain' || D.weather === 'snow';
@@ -1092,7 +1093,8 @@ const Game = (function () {
   /* ---------- 도보 ---------- */
   function footUpdate(dt) {
     const K = G.keys;
-    const mx = ((K.KeyD || K.ArrowRight) ? 1 : 0) - ((K.KeyA || K.ArrowLeft) ? 1 : 0), mz = ((K.KeyW || K.ArrowUp) ? 1 : 0) - ((K.KeyS || K.ArrowDown) ? 1 : 0);
+    let mx = ((K.KeyD || K.ArrowRight) ? 1 : 0) - ((K.KeyA || K.ArrowLeft) ? 1 : 0), mz = ((K.KeyW || K.ArrowUp) ? 1 : 0) - ((K.KeyS || K.ArrowDown) ? 1 : 0);
+    if (G.stick && G.stick.on && Math.hypot(G.stick.x, G.stick.y) > 0.25) { mx = G.stick.x; mz = -G.stick.y; }   // 📱 터치 조이스틱: 아무 방향으로나 걷기 (touch.js)
     const fx = -Math.sin(G.camYaw), fz = -Math.cos(G.camYaw), rx = Math.cos(G.camYaw), rz = -Math.sin(G.camYaw);
     let dx = fx * mz + rx * mx, dz = fz * mz + rz * mx;
     P.walking = !!(mx || mz) && !(P.stagT > 0); P.sprint = P.walking && !P.guard && (K.ShiftLeft || K.ShiftRight) && D.hp > 5;
